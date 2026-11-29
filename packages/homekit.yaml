@@ -400,6 +400,9 @@ template:
         target_temperature_step: 0.5
         precision: 0.1
         current_temperature: "{{ state_attr('climate.semyons_bedroom_ac', 'current_temperature') }}"
+        # Влажность явно пустая: иначе template climate восстанавливает старое значение из restore_state,
+        # а homekit_heatercooler при наличии атрибута добавляет к AC дублирующий датчик влажности.
+        current_humidity: "{{ none }}"
 
         hvac_modes: "{{ ['off', 'auto', 'cool', 'dry', 'heat'] }}"
         hvac_mode: >
