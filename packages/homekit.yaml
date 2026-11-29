@@ -400,7 +400,6 @@ template:
         target_temperature_step: 0.5
         precision: 0.1
         current_temperature: "{{ state_attr('climate.semyons_bedroom_ac', 'current_temperature') }}"
-        current_humidity: "{{ states('sensor.semyons_bedroom_humidity') | float(none) }}"
 
         hvac_modes: "{{ ['off', 'auto', 'cool', 'dry', 'heat'] }}"
         hvac_mode: >
