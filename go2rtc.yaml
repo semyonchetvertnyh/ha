@@ -15,9 +15,10 @@ streams:
   living_room_camera:
     - hass:Living Room Camera Hub
     - ffmpeg:living_room_camera#audio=aac#audio=opus
-  hikconnect_intercom_hikconnect_intercom_Q35439902_ch1:
-    - http://127.0.0.1:8123/api/hikconnect_intercom/stream/2lhWatijO_H79yDvbhocpw8C89a8ePWWGQtf7jQJccc
-    - ffmpeg:hikconnect_intercom_hikconnect_intercom_Q35439902_ch1#audio=opus#query=log_level=debug
+
+  crib_camera:
+    - hass:Crib Camera
+    - ffmpeg:crib_camera#audio=aac#audio=opus
 
 # https://github.com/AlexxIT/go2rtc/tree/dev/internal/homekit
 homekit:
@@ -55,3 +56,10 @@ homekit:
     pairings:
       - client_id=851928A7-FED9-45B3-BF35-CC1057C45F74&client_public=28d981a3843c273913a64c09b3b47352b37e2fb5ede27e37a562abf498f2ff19&permissions=1
       - client_id=8F73DCA2-F609-47F8-A91E-04F0EE01A8D1&client_public=63c659fe8e044c05306a68fb42470728e1bce6e772b284601dc37b46b295157b&permissions=0
+
+  crib_camera:
+    name: Crib Camera
+    pin: "56781234"
+    pairings:
+      - client_id=851928A7-FED9-45B3-BF35-CC1057C45F74&client_public=28d981a3843c273913a64c09b3b47352b37e2fb5ede27e37a562abf498f2ff19&permissions=1
+      - client_id=8F73DCA2-F609-47F8-A91E-04F0EE01A8D1&client_public=63c659fe8e044c05306a68fb42470728e1bce6e772b284601dc37b46b295157b&permissions=1
