@@ -216,8 +216,6 @@ automation:
           entity_id:
             - light.kitchen_dining_table
             - light.kitchen_countertop
-        data:
-          transition: 3
       - action: input_select.select_option
         target:
           entity_id: input_select.kitchen_lights
@@ -244,8 +242,6 @@ automation:
           entity_id:
             - light.kitchen_dining_table
             - light.kitchen_countertop
-        data:
-          transition: 3
 
   - alias: Lights - Laundry
     id: lights_laundry

@@ -271,49 +271,6 @@ blueprint:
             duration:
               enable_second: true
 
-    fade:
-      name: Плавность
-      icon: mdi:transition
-      collapsed: true
-      input:
-        transition_on:
-          name: Разгорание
-          description: >
-            Длительность перехода при включении, в секундах.
-
-
-            Значение уходит в `light.turn_on` и проходит через перехват Adaptive
-            Lighting. Чтобы они не спорили, выставь такое же `initial_transition`
-            в конфиге AL — у него по умолчанию 1 секунда, и именно она читается
-            как щелчок.
-          default: 3
-          selector:
-            number:
-              min: 0
-              max: 30
-              step: 0.5
-              unit_of_measurement: seconds
-              mode: slider
-
-        transition_off:
-          name: Затухание
-          description: >
-            Длительность перехода при выключении, в секундах. Порядок «сначала
-            `idle`, потом `light.turn_off`» не ломается: пока лампа гаснет, она
-            ещё `on`, и детектор вмешательства молчит.
-
-
-            Для AL команда на выключение своя, поэтому `manual_control` она не
-            ставит — в отличие от ручного приглушения.
-          default: 3
-          selector:
-            number:
-              min: 0
-              max: 30
-              step: 0.5
-              unit_of_measurement: seconds
-              mode: slider
-
     advanced:
       name: Дополнительно
       icon: mdi:tune
@@ -464,8 +421,6 @@ actions:
           - action: light.turn_on
             target:
               entity_id: !input light_target
-            data:
-              transition: !input transition_on
           - action: input_select.select_option
             target:
               entity_id: !input state_helper
@@ -550,8 +505,6 @@ actions:
           - action: light.turn_on
             target:
               entity_id: !input light_target
-            data:
-              transition: !input transition_on
           - action: input_select.select_option
             target:
               entity_id: !input state_helper
@@ -580,8 +533,6 @@ actions:
           - action: light.turn_off
             target:
               entity_id: !input light_target
-            data:
-              transition: !input transition_off
 
       - alias: Свет погас мимо нас — значит человек
         conditions:
@@ -641,8 +592,6 @@ actions:
           - action: light.turn_off
             target:
               entity_id: !input light_target
-            data:
-              transition: !input transition_off
 
       # Раньше рестарт всегда сбрасывал в idle: свет, зажжённый автоматом, переставал
       # считаться своим и горел, пока в зону снова не зайдут. Отсчёты "for" рестарт
@@ -680,8 +629,6 @@ actions:
                   - action: light.turn_off
                     target:
                       entity_id: !input light_target
-                    data:
-                      transition: !input transition_off
               # иначе остаёмся в auto: человек в зоне (или датчик ещё не поднялся),
               # и обычная ветка ухода погасит свет по переходу в off
             else:
