@@ -42,7 +42,8 @@ automation:
       path: semyonchetvertnyh/lights_presence.yaml
       input:
         allowed_sensor: binary_sensor.lights_allowed
-        presence_entity: binary_sensor.kitchen_occupancy
+        # Ночью (спят все, кто дома) - вся гостиная: потолок там ночью заблокирован
+        presence_entity: binary_sensor.kitchen_lights_occupancy
         light_target:
           - light.kitchen_dining_table
           - light.kitchen_countertop
@@ -75,6 +76,9 @@ automation:
           - light.living_room_dining_area
         state_helper: input_select.living_room_dining_area_lights
         dark_sensor: binary_sensor.living_room_bright
+        # Ночью потолок не зажигаем - светит кухня (Lights - Kitchen)
+        block_entities:
+          - binary_sensor.residents_asleep
         self_automation: automation.lights_living_room_dining_area
 
   - alias: Lights - Living Room TV Area
@@ -88,6 +92,9 @@ automation:
           - light.living_room_tv_area
         state_helper: input_select.living_room_tv_area_lights
         dark_sensor: binary_sensor.living_room_bright
+        # Ночью потолок не зажигаем - светит кухня (Lights - Kitchen)
+        block_entities:
+          - binary_sensor.residents_asleep
         self_automation: automation.lights_living_room_tv_area
 
   - alias: Lights - Iryna’s Bedroom

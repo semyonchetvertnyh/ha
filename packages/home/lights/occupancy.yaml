@@ -22,3 +22,17 @@ binary_sensor:
     entities:
       - binary_sensor.bathroom_sink_occupancy
       - binary_sensor.bathroom_shower_occupancy
+
+template:
+  - binary_sensor:
+      # Присутствие для автосвета кухни (Lights - Kitchen). Днём = Kitchen Occupancy.
+      # Ночью (спят все, кто дома) кухня отвечает за всю гостиную: потолок гостиной
+      # ночью заблокирован, и при выходе в гостиную загорается только кухня.
+      # Сам kitchen_occupancy не трогаем - он выведен в HomeKit.
+      - name: Kitchen Lights Occupancy
+        unique_id: kitchen_lights_occupancy
+        device_class: occupancy
+        state: >
+          {{ is_state('binary_sensor.kitchen_occupancy', 'on')
+             or (is_state('binary_sensor.residents_asleep', 'on')
+                 and is_state('binary_sensor.living_room_occupancy', 'on')) }}
