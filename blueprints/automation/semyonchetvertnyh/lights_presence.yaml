@@ -134,6 +134,72 @@ blueprint:
                 - media_player
               multiple: true
 
+    dark_section:
+      name: Стемнело при человеке в зоне
+      icon: mdi:weather-sunset-down
+      collapsed: true
+      input:
+        dark_trigger:
+          name: Включать свет, когда стемнело
+          description: >
+            Датчик «светло» ушёл из `on` в `off`, пока в зоне кто-то есть и
+            зона в `idle` - включаем, как при приходе.
+
+
+            Опасность - петля обратной связи: люксметр видит лампы, которые
+            гасит сам человек. Поэтому включаем, только если за «Окно защиты»
+            ни один источник света зоны (цели, их лампы внутри групп и
+            «Источники темноты») не менялся по вине человека. Изменение
+            считается сделанным автосветом, если лампа погасла не позже чем
+            через 10 с после того, как helper её зоны (свой или из «Соседних
+            автосветов») перешёл в `idle`.
+
+
+            Срабатывает один раз на переход в темноту. Если проверка не
+            прошла, повтора не будет до следующего прихода.
+          default: false
+          selector:
+            boolean: {}
+
+        dark_guard_sources:
+          name: Источники темноты
+          description: >
+            Лампы и шторы, которые видит люксметр зоны, кроме её собственных
+            целей: потолок, соседние зоны открытого пространства, шторы.
+            Собирать по истории - на что люксметр реально реагирует. Источник,
+            которого нет в списке, возвращает петлю.
+          default: []
+          selector:
+            entity:
+              domain:
+                - light
+                - cover
+              multiple: true
+
+        dark_auto_helpers:
+          name: Соседние автосветы
+          description: >
+            `input_select` состояния тех зон, чьи лампы есть в «Источниках
+            темноты». Их выключение по таймауту - не человек, и после него
+            свет здесь включать можно. Свой helper учитывается автоматически.
+          default: []
+          selector:
+            entity:
+              domain: input_select
+              multiple: true
+
+        dark_guard_window:
+          name: Окно защиты
+          description: >
+            Не меньше `delay_off` датчика «светло» плюс запас на задержку
+            люксметра (2-3 мин). Если поднять `delay_off`, а окно не поменять,
+            защита молча перестанет работать.
+          default:
+            minutes: 8
+          selector:
+            duration:
+              enable_second: true
+
     timings:
       name: Интервалы
       icon: mdi:timer-outline
@@ -281,6 +347,10 @@ max: 10
 variables:
   blockers: !input block_entities
   witness_list: !input witnesses
+  dark_enabled: !input dark_trigger
+  dark_sources: !input dark_guard_sources
+  dark_helpers: !input dark_auto_helpers
+  dark_window: !input dark_guard_window
 
 trigger_variables:
   targets: !input light_target
@@ -343,6 +413,15 @@ triggers:
          and ns.watch | unique | select('is_state', 'off')
              | list | count > 0 }}
 
+  # Только on -> off: переход из unavailable (рестарт, перезагрузка шаблонов)
+  # темнотой не считается.
+  - alias: Стемнело
+    trigger: state
+    entity_id: !input dark_sensor
+    from: "on"
+    to: "off"
+    id: got_dark
+
   - trigger: homeassistant
     event: start
     id: start
@@ -381,6 +460,92 @@ actions:
               {{ witness_list
                  | select('is_state', ['on', 'playing', 'paused'])
                  | list | count == 0 }}
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: !input light_target
+            data:
+              transition: !input transition_on
+          - action: input_select.select_option
+            target:
+              entity_id: !input state_helper
+            data:
+              option: auto
+
+      - alias: Стемнело при человеке в зоне - включить свет
+        conditions:
+          - condition: trigger
+            id: got_dark
+          - condition: template
+            value_template: "{{ dark_enabled }}"
+          - condition: state
+            entity_id: !input state_helper
+            state: idle
+          - condition: state
+            entity_id: !input presence_entity
+            state: "on"
+          - condition: state
+            entity_id: !input allowed_sensor
+            state: "on"
+          - alias: Ни один блокирующий датчик не активен
+            condition: template
+            value_template: >
+              {{ blockers | select('is_state', 'on') | list | count == 0 }}
+          - alias: Свидетели молчат
+            condition: template
+            value_template: >
+              {{ witness_list
+                 | select('is_state', ['on', 'playing', 'paused'])
+                 | list | count == 0 }}
+          - alias: Все лампы зоны выключены (горящую человеком не трогаем)
+            condition: template
+            value_template: >
+              {{ targets | select('is_state', 'on') | list | count == 0 }}
+          # Защита от петли: темноту сделал не человек. Разворот групп - как в
+          # триггере light_went_off. Выключение считается автосветом, если лампа
+          # погасла в пределах 10 с после перехода helper'а её зоны в idle
+          # (порядок "сначала idle, потом turn_off").
+          - alias: Темноту сделал не человек
+            condition: template
+            value_template: >
+              {% set w = dark_window %}
+              {% set win = (w.hours | default(0)) * 3600
+                         + (w.minutes | default(0)) * 60
+                         + (w.seconds | default(0)) %}
+              {% set roots = (targets | list) + (dark_sources | list) %}
+              {% set ns = namespace(watch = roots, human = false) %}
+              {% for e in roots %}
+                {% set raw = state_attr(e, 'entity_id') %}
+                {% if raw is iterable and raw is not string %}
+                  {% for k in raw %}
+                    {% if states[k] is not none %}
+                      {% set ns.watch = ns.watch + [k] %}
+                    {% endif %}
+                  {% endfor %}
+                {% endif %}
+              {% endfor %}
+              {% set helpers = (dark_helpers | list) + [helper] %}
+              {% for e in ns.watch | unique %}
+                {% set s = states[e] %}
+                {% if s is not none
+                      and (now() - s.last_changed).total_seconds() < win %}
+                  {% set a = namespace(auto = false) %}
+                  {% for h in helpers %}
+                    {% set hs = states[h] %}
+                    {% if s.state == 'off' and hs is not none
+                          and hs.state == 'idle' %}
+                      {% set d = (s.last_changed - hs.last_changed).total_seconds() %}
+                      {% if 0 <= d <= 10 %}
+                        {% set a.auto = true %}
+                      {% endif %}
+                    {% endif %}
+                  {% endfor %}
+                  {% if not a.auto %}
+                    {% set ns.human = true %}
+                  {% endif %}
+                {% endif %}
+              {% endfor %}
+              {{ not ns.human }}
         sequence:
           - action: light.turn_on
             target:

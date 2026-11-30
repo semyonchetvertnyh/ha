@@ -49,6 +49,20 @@ automation:
         state_helper: input_select.kitchen_lights
         dark_sensor: binary_sensor.kitchen_bright
         self_automation: automation.lights_kitchen
+        # Стемнело при человеке. Люксметр кухни видит потолок и гостиную
+        # (по истории 29-30.11: обеденная зона погасла -> 59 -> 18 lx за 4 с).
+        dark_trigger: true
+        dark_guard_sources:
+          - light.kitchen_ceiling
+          - light.living_room_dining_area
+          - light.living_room_tv_area
+          - light.living_room_spotlight
+        dark_auto_helpers:
+          - input_select.living_room_dining_area_lights
+          - input_select.living_room_tv_area_lights
+        # delay_off kitchen_bright (2 мин) + запас. Поднимешь delay_off - подними и это
+        dark_guard_window:
+          minutes: 5
 
   - alias: Lights - Living Room Dining Area
     id: lights_living_room_dining_area
@@ -107,6 +121,17 @@ automation:
         block_entities:
           - binary_sensor.semyon_asleep
         self_automation: automation.lights_semyons_bedroom
+        # Стемнело при человеке. desk_lamp уже внутри light.semyons_bedroom
+        # (разворот группы), стол и штора - отдельно.
+        dark_trigger: true
+        dark_guard_sources:
+          - light.desk_monitor_bar
+          - cover.semyons_bedroom_shade
+        dark_auto_helpers:
+          - input_select.desk_lights
+        # delay_off semyons_bedroom_bright (5 мин) + запас. Поднимешь delay_off - подними и это
+        dark_guard_window:
+          minutes: 8
 
   - alias: Lights - Desk
     id: lights_desk
