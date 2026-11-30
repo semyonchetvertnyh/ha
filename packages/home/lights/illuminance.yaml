@@ -27,7 +27,8 @@ template:
             {{ lux > 50 }}
           {% endif %}
         delay_on: "00:02:00"
-        delay_off: "00:05:00"
+        # кухня: в тёмное за 2 мин, а не 5 - иначе на приходе ещё "светло" (30.11.2026)
+        delay_off: "00:02:00"
 
       - name: "Living Room Bright"
         unique_id: living_room_bright
