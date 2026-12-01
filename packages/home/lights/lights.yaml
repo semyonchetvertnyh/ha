@@ -80,6 +80,26 @@ automation:
         block_entities:
           - binary_sensor.residents_asleep
         self_automation: automation.lights_living_room_dining_area
+        # Стемнело при человеке. Люксметр гостиной по истории 30.11-01.12:
+        # зона ТВ -80..110 lx, кухня/потолок кухни/споты/шторы -10..30 lx;
+        # гирлянда, пеленальный столик, коридор - не видны.
+        dark_trigger: true
+        dark_guard_sources:
+          - light.living_room_tv_area
+          - light.living_room_spotlight
+          - light.living_room_tv_glow
+          - light.kitchen_dining_table
+          - light.kitchen_countertop
+          - light.kitchen_ceiling
+          - cover.living_room_shade
+          - cover.living_room_shade_left
+          - cover.living_room_shade_right
+        dark_auto_helpers:
+          - input_select.living_room_tv_area_lights
+          - input_select.kitchen_lights
+        # delay_off living_room_bright (5 мин) + запас. Поднимешь delay_off - подними и это
+        dark_guard_window:
+          minutes: 8
 
   - alias: Lights - Living Room TV Area
     id: lights_living_room_tv_area
@@ -96,6 +116,24 @@ automation:
         block_entities:
           - binary_sensor.residents_asleep
         self_automation: automation.lights_living_room_tv_area
+        # Стемнело при человеке. Тот же люксметр, что у обеденной зоны.
+        dark_trigger: true
+        dark_guard_sources:
+          - light.living_room_dining_area
+          - light.living_room_spotlight
+          - light.living_room_tv_glow
+          - light.kitchen_dining_table
+          - light.kitchen_countertop
+          - light.kitchen_ceiling
+          - cover.living_room_shade
+          - cover.living_room_shade_left
+          - cover.living_room_shade_right
+        dark_auto_helpers:
+          - input_select.living_room_dining_area_lights
+          - input_select.kitchen_lights
+        # delay_off living_room_bright (5 мин) + запас. Поднимешь delay_off - подними и это
+        dark_guard_window:
+          minutes: 8
 
   - alias: Lights - Iryna’s Bedroom
     id: lights_irynas_bedroom
