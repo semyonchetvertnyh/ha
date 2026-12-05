@@ -40,14 +40,57 @@ automation:
   - alias: Water Heating
     id: "1762005091052"
     description: >-
-      Утром в прохладную погоду включает нагрев воды.
+      Включает нагрев воды в прохладную погоду: утром, если кто-то дома,
+      и когда едем домой после долгого отсутствия (ближе 5 км).
       Выключается нагрев сам - автоматизацией "Water Heater".
     mode: single
     triggers:
       - trigger: sun
         event: sunrise
         offset: "00:15:00"
+        id: morning
+      - alias: Едем домой - ближе 5 км
+        trigger: numeric_state
+        entity_id: sensor.home_nearest_distance
+        below: 5
+        id: approaching
+      - alias: Запасной - пришли домой, а proximity не сработал
+        trigger: numeric_state
+        entity_id: zone.home
+        above: 0
+        id: arrived
     conditions:
+      - condition: or
+        conditions:
+          - alias: Утро и кто-то дома
+            condition: and
+            conditions:
+              - condition: trigger
+                id: morning
+              - condition: numeric_state
+                entity_id: zone.home
+                above: 0
+          - alias: Едем домой, дома никого больше 4 часов
+            condition: and
+            conditions:
+              - condition: trigger
+                id: approaching
+              - condition: state
+                entity_id: sensor.home_nearest_direction_of_travel
+                state: towards
+              - condition: state
+                entity_id: zone.home
+                state: "0"
+                for:
+                  hours: 4
+          - alias: Пришли домой, дома не было больше 4 часов
+            condition: and
+            conditions:
+              - condition: trigger
+                id: arrived
+              - condition: template
+                value_template: >-
+                  {{ now() - trigger.from_state.last_changed > timedelta(hours=4) }}
       - condition: numeric_state
         entity_id: weather.forecast_home
         attribute: temperature
