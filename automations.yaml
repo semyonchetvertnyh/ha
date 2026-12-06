@@ -278,8 +278,8 @@
 - id: '1760457882183'
   alias: Shades
   description: 'Закат: закрыть все шторы. Уснул человек - закрыть его штору; уснули
-    все - закрыть гостиную (вместо night в 22:30). Первый проснулся в утреннем окне
-    - открыть гостиную.'
+    все - закрыть гостиную. Первый проснулся в утреннем окне - открыть гостиную. Кто-то
+    подъезжает (ближе 5 км, едет к дому) или вошёл в зону днём - открыть все шторы.'
   triggers:
   - entity_id: binary_sensor.residents_asleep
     from: 'on'
@@ -310,13 +310,11 @@
     - unknown
     to: 'on'
     trigger: state
-  - enabled: false
-    entity_id: zone.home
-    id: leaving
-    to: '0'
-    trigger: state
+  - trigger: numeric_state
+    entity_id: sensor.home_nearest_distance
+    below: 5
+    id: approaching
   - above: 0
-    enabled: false
     entity_id: zone.home
     id: approaching
     trigger: numeric_state
@@ -327,6 +325,11 @@
       - condition: trigger
         id:
         - approaching
+      - condition: state
+        entity_id: sensor.home_nearest_direction_of_travel
+        state:
+        - towards
+        - arrived
       - condition: sun.is_up
         options: {}
       sequence:
@@ -341,7 +344,6 @@
       - condition: trigger
         id:
         - dusk
-        - leaving
       sequence:
       - action: cover.close_cover
         data: {}
@@ -1020,7 +1022,7 @@
         - arrived
       - condition: numeric_state
         entity_id: sensor.living_room_temperature
-        below: 19
+        below: 21
       sequence:
       - action: climate.set_temperature
         target:
@@ -1044,7 +1046,7 @@
         - arrived
       - condition: numeric_state
         entity_id: sensor.irynas_bedroom_temperature
-        below: 19
+        below: 21
       sequence:
       - action: climate.set_temperature
         target:
@@ -1068,7 +1070,7 @@
         - arrived
       - condition: numeric_state
         entity_id: sensor.semyons_bedroom_temperature
-        below: 19
+        below: 21
       sequence:
       - action: climate.set_temperature
         target:
