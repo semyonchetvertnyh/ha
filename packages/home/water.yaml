@@ -77,7 +77,9 @@ automation:
                 id: approaching
               - condition: state
                 entity_id: sensor.home_nearest_direction_of_travel
-                state: towards
+                state:
+                  - towards
+                  - arrived
               - condition: state
                 entity_id: zone.home
                 state: "0"
