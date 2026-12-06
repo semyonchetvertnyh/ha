@@ -113,7 +113,7 @@ homekit:
         - switch.living_room_ac_led
 
         # Heaters
-        # - climate.irynas_bedroom_heater
+        - climate.irynas_bedroom_heater
         # - climate.semyons_bedroom_heater
 
         # Christmas
