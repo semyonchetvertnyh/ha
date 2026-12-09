@@ -178,14 +178,17 @@ automation:
           # =========================
           # Команда уходит сразу. Если Tedee занят (едет после автозакрытия), интеграция
           # выполнит ее, как только он освободится - это ограничение Tedee, не наше.
-          # Команда "0" из Дома - только по запертому/полу-запертому/заклинившему:
-          # ее эхо после нашего открытия видит уже не запертый замок и ничего не делает
+          # Команда "0" из Дома - только по запертому/заклинившему и не раньше 3 с после
+          # смены состояния Tedee. Полу-заперт в HomeKit = Unsecured, настоящей команды "0"
+          # в нем быть не может - это эхо нашего же set_state 0 (так 09.12 дверь открылась
+          # сама после ручного открытия изнутри). 3 с отсекают эхо после устаревшего locked
           - alias: HomeKey / keyfob tap / Home app unlock -> open
             conditions: >-
               {{ physical not in ['unavailable', 'open', 'opening']
                  and (trigger.id in ['homekey_tap', 'keyfob_tap']
                       or (trigger.id == 'homekey_command' and trigger.payload == '0'
-                          and physical in ['locked', 'semi_locked', 'jammed'])) }}
+                          and physical in ['locked', 'jammed']
+                          and (now() - states.lock.entryway.last_changed).total_seconds() > 3)) }}
             sequence:
               - variables:
                   started: "{{ now().timestamp() }}"
