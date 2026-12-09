@@ -21,6 +21,11 @@ automation:
         id: battery_changed
 
       - trigger: state
+        entity_id: binary_sensor.entryway_lock_charging
+        not_to: [unavailable, unknown]
+        id: charging_changed
+
+      - trigger: state
         entity_id: lock.entryway
         to: null # Any state (ignoring attribute changes)
         id: physical_changed
@@ -93,6 +98,17 @@ automation:
                   qos: 1
                   retain: true
 
+          # 0 - не заряжается, 1 - заряжается (нужна прошивка с set_battery_charging, PR #324)
+          - alias: Update battery charging via MQTT
+            conditions: "{{ trigger.id == 'charging_changed' }}"
+            sequence:
+              - action: mqtt.publish
+                data:
+                  topic: entryway_lock_homekey/homekit/set_battery_charging
+                  payload: "{{ 1 if trigger.to_state.state == 'on' else 0 }}"
+                  qos: 1
+                  retain: true
+
           # =========================
           # PHYSICAL -> HOMEKEY
           # =========================
@@ -139,13 +155,21 @@ automation:
                           payload: "3"
                           qos: 1
 
-              # после перезагрузки ридера отдаем и батарею
+              # после перезагрузки ридера отдаем и батарею с зарядкой
               - if: "{{ trigger.id == 'reader_online' and states('sensor.entryway_lock_battery') | is_number }}"
                 then:
                   - action: mqtt.publish
                     data:
                       topic: entryway_lock_homekey/homekit/set_battery_lvl
                       payload: "{{ states('sensor.entryway_lock_battery') | int }}"
+                      qos: 1
+                      retain: true
+              - if: "{{ trigger.id == 'reader_online' and states('binary_sensor.entryway_lock_charging') in ['on', 'off'] }}"
+                then:
+                  - action: mqtt.publish
+                    data:
+                      topic: entryway_lock_homekey/homekit/set_battery_charging
+                      payload: "{{ 1 if is_state('binary_sensor.entryway_lock_charging', 'on') else 0 }}"
                       qos: 1
                       retain: true
 
