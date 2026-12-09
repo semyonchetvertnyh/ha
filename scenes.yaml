@@ -13,7 +13,7 @@
     climate.irynas_bedroom_ac: 'off'
     climate.semyons_bedroom_ac: 'off'
     climate.irynas_bedroom_heater: 'off'
-    fan.semyons_bedroom_air_purifier: 'off'
+    fan.irynas_bedroom_air_purifier: 'off'
     humidifier.semyons_bedroom_oil_diffuser: 'off'
     light.kitchen: 'off'
     light.living_room: 'off'
