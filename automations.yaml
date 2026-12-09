@@ -1036,6 +1036,11 @@
           entity_id:
           - climate.living_room_ac
         data: {}
+      - action: fan.set_percentage
+        target:
+          entity_id: fan.living_room_ac
+        data:
+          percentage: 100
     - conditions:
       - condition: trigger
         id: approaching_iryna
@@ -1060,6 +1065,11 @@
           entity_id:
           - climate.irynas_bedroom_ac
         data: {}
+      - action: fan.set_percentage
+        target:
+          entity_id: fan.irynas_bedroom_ac
+        data:
+          percentage: 100
     - conditions:
       - condition: trigger
         id: approaching_semyon
@@ -1083,6 +1093,11 @@
         target:
           entity_id: climate.semyons_bedroom_ac
         data: {}
+      - action: fan.set_percentage
+        target:
+          entity_id: fan.semyons_bedroom_ac
+        data:
+          percentage: 100
     - conditions:
       - condition: trigger
         id: leaving
