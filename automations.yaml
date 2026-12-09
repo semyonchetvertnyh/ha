@@ -245,16 +245,16 @@
 - id: '1760453651233'
   alias: Entryway Lock
   description: Автозапирание - замок не заперт (unlocked или полу-заперт) и дверь
-    закрыта 1.5 минуты
+    закрыта 3 минуты
   triggers:
   - entity_id: lock.entryway
-    for: 00:01:30
+    for: 00:03:00
     to:
     - unlocked
     - unknown
     trigger: state
   - entity_id: binary_sensor.entryway_door
-    for: 00:01:30
+    for: 00:03:00
     to: 'off'
     trigger: state
   - minutes: /5
@@ -262,13 +262,13 @@
   conditions:
   - condition: state
     entity_id: lock.entryway
-    for: 00:01:30
+    for: 00:03:00
     state:
     - unlocked
     - unknown
   - condition: state
     entity_id: binary_sensor.entryway_door
-    for: 00:01:30
+    for: 00:03:00
     state: 'off'
   actions:
   - action: lock.lock
@@ -585,8 +585,8 @@
     data: {}
     target:
       entity_id: light.entryway
-  mode: queued
-  max: 10
+  mode: single
+  max_exceeded: silent
 - id: '1761997512031'
   alias: Notifications - Stove
   description: ''

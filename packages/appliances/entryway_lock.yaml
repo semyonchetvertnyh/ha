@@ -5,9 +5,14 @@ automation:
   # Брелоки Hikvision DS-K7M102-M (MIFARE Classic 1K) ридер отдает как теги HA
   - alias: Entryway Lock Reader
     id: entryway_lock_reader
-    # без delay/wait прогоны занимают миллисекунды; queued, чтобы не терять события
-    mode: queued
-    max: 10
+    # single: пока идет открытие (секунды), повторные тапы отбрасываются, а не копятся
+    # в очереди и не открывают дверь потом, когда уже вошли. Синк-события в это время
+    # тоже теряются - поэтому ветка открытия в конце сама отдает состояние в HomeKit.
+    # Остальные прогоны занимают миллисекунды
+    mode: single
+    max_exceeded: silent
+    trace:
+      stored_traces: 30
 
     triggers:
       - trigger: state
@@ -60,10 +65,6 @@ automation:
       physical: >-
         {% set s = states('lock.entryway') | lower %}
         {{ 'semi_locked' if s in ['unknown', 'jammed'] and is_state('binary_sensor.entryway_lock_semi_locked', 'on') else s }}
-      # Tedee менялся меньше 3 сек назад - значит пришло эхо нашей же синхронизации,
-      # тап, который уже обрабатывается, или старт HA с retained-сообщением
-      physical_settled: >-
-        {{ (now() - states.lock.entryway.last_changed).total_seconds() > 3 }}
 
     actions:
       # retained в homekit/state - это состояние ридера, а не команда.
@@ -149,45 +150,71 @@ automation:
                       retain: true
 
           # =========================
-          # HOMEKEY TAP / БРЕЛОК -> OPEN
+          # HOMEKEY TAP / БРЕЛОК / "ОТПЕРЕТЬ" ИЗ ДОМА -> OPEN
           # =========================
-          # Тап - всегда реальное действие (эха у auth и tag нет), поэтому без physical_settled:
-          # иначе сразу после автозакрытия (locking ~10 с + 3 с) тап игнорировался.
-          # Тап по запертой двери тоже открываем здесь; дубль от cmd 0 отсекает
-          # ожидание смены состояния ниже (следующий прогон увидит unlocking).
-          # Ридер на брелок свой state не меняет - HomeKit подтянется через physical_changed
-          - alias: HomeKey / keyfob tap -> open
+          # Команда уходит сразу. Если Tedee занят (едет после автозакрытия), интеграция
+          # выполнит ее, как только он освободится - это ограничение Tedee, не наше.
+          # Команда "0" из Дома - только по запертому/полу-запертому/заклинившему:
+          # ее эхо после нашего открытия видит уже не запертый замок и ничего не делает
+          - alias: HomeKey / keyfob tap / Home app unlock -> open
             conditions: >-
-              {{ trigger.id in ['homekey_tap', 'keyfob_tap']
-                 and physical in ['locked', 'locking', 'unlocked', 'open', 'semi_locked'] }}
+              {{ physical not in ['unavailable', 'open', 'opening']
+                 and (trigger.id in ['homekey_tap', 'keyfob_tap']
+                      or (trigger.id == 'homekey_command' and trigger.payload == '0'
+                          and physical in ['locked', 'semi_locked', 'jammed'])) }}
             sequence:
+              - variables:
+                  started: "{{ now().timestamp() }}"
               - action: lock.open
                 target:
                   entity_id: lock.entryway
-              - wait_template: "{{ not is_state('lock.entryway', physical) }}"
-                timeout: "00:00:05"
+                continue_on_error: true
+              # Держим автоматизацию занятой, пока замок не открылся или дверь не открыли:
+              # повторные тапы в это время отбрасываются (mode single).
+              # Tedee отдает состояния шагами ~10 с, поэтому ждем до 25 с
+              - wait_template: >-
+                  {{ (states('lock.entryway') in ['opening', 'open', 'unlocked', 'jammed']
+                      and as_timestamp(states.lock.entryway.last_changed) > started | float)
+                     or as_timestamp(states.binary_sensor.entryway_door.last_changed) > started | float }}
+                timeout: "00:00:25"
+              # Заклинило при отпирании и дверь еще не открывали - одна повторная попытка
+              - if: >-
+                  {{ is_state('lock.entryway', 'jammed')
+                     and as_timestamp(states.binary_sensor.entryway_door.last_changed) < started | float }}
+                then:
+                  - action: lock.open
+                    target:
+                      entity_id: lock.entryway
+                    continue_on_error: true
+              # Пока ждали, синк-события отбрасывались - отдаем HomeKit текущее состояние
+              - variables:
+                  now_state: "{{ states('lock.entryway') }}"
+              - choose:
+                  - conditions: "{{ now_state in ['unlocked', 'open', 'locked'] }}"
+                    sequence:
+                      - action: mqtt.publish
+                        data:
+                          topic: entryway_lock_homekey/homekit/set_state
+                          payload: "{{ 1 if now_state == 'locked' else 0 }}"
+                          qos: 1
+                  - conditions: "{{ now_state in ['unlocking', 'opening'] }}"
+                    sequence:
+                      - action: mqtt.publish
+                        data:
+                          topic: entryway_lock_homekey/homekit/set_target_state
+                          payload: "0"
+                          qos: 1
 
           # =========================
-          # HOMEKEY -> PHYSICAL (Home app, Siri)
+          # HOMEKEY -> PHYSICAL LOCK (Home app, Siri)
           # =========================
-          - alias: HomeKey command -> physical lock
+          # Эхо нашей синхронизации ("1" на locking) видит locking/locked и ничего не делает
+          - alias: HomeKey lock command -> physical lock
             conditions: >-
               {{ trigger.id == 'homekey_command'
-                 and trigger.payload in ['0', '1']
-                 and physical in ['locked', 'unlocked', 'open', 'semi_locked']
-                 and physical_settled }}
+                 and trigger.payload == '1'
+                 and physical in ['unlocked', 'open', 'semi_locked'] }}
             sequence:
-              - choose:
-                  - conditions: "{{ trigger.payload == '0' and physical in ['locked', 'semi_locked'] }}"
-                    sequence:
-                      - action: lock.open
-                        target:
-                          entity_id: lock.entryway
-                      - wait_template: "{{ not is_state('lock.entryway', physical) }}"
-                        timeout: "00:00:05"
-
-                  - conditions: "{{ trigger.payload == '1' and physical in ['unlocked', 'open', 'semi_locked'] }}"
-                    sequence:
-                      - action: lock.lock
-                        target:
-                          entity_id: lock.entryway
+              - action: lock.lock
+                target:
+                  entity_id: lock.entryway
