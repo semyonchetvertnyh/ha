@@ -1022,7 +1022,7 @@
         - arrived
       - condition: numeric_state
         entity_id: sensor.living_room_temperature
-        below: 21
+        below: 22
       sequence:
       - action: climate.set_temperature
         target:
