@@ -30,7 +30,7 @@ automation:
   # Брелоки Hikvision DS-K7M102-M (MIFARE Classic 1K) ридер отдает как теги HA.
   - alias: Entryway Lock Reader
     id: entryway_lock_reader
-    # single: пока идет открытие, повторные тапы отбрасываются, а не копятся в очереди
+    # single: пока идет команда lock.open (до ~11 с), повторные тапы отбрасываются, а не копятся
     # (иначе дверь открывалась бы потом, когда уже вошли). Синк-события в это время тоже
     # теряются, поэтому ветка открытия в конце сама отдает HomeKit все заново.
     # Каждый синк отдает все сразу (замок + батарея + зарядка): если два события пришли
@@ -217,32 +217,14 @@ automation:
                 target:
                   entity_id: lock.entryway
                 continue_on_error: true
-              # lock.open возвращается после оптимистичного unlocking и refresh, который часто
-              # отдает старое состояние. Поэтому ждем триггером: он видит только изменения
-              # ПОСЛЕ этой точки. Держим автоматизацию занятой (повторные тапы отбрасываются),
-              # пока замок не пришел в итоговое состояние или дверь не открыли.
-              # unknown - только если держится 2 с (обычный полу-заперт), мимолетный при
-              # движении (~0.4 с) пропускаем. Tedee отдает состояния шагами ~10 с, ждем до 25 с
-              - wait_for_trigger:
-                  - trigger: state
-                    entity_id: lock.entryway
-                    to: [open, unlocked, jammed, unavailable]
-                  - trigger: state
-                    entity_id: lock.entryway
-                    to: unknown
-                    for: "00:00:02"
-                  - trigger: state
-                    entity_id: binary_sensor.entryway_door
-                    to: null
-                timeout: "00:00:25"
-              # Заклинило в ЭТОМ открытии (переход в jammed после команды) - еще одна попытка,
-              # если дверь не трогали. jammed + semi_locked - обычный полу-заперт после открытия,
-              # повтор не нужен; semi_locked может обновиться чуть позже jammed - даем ему до 3 с.
-              # Был заклинен еще до тапа - перехода нет, повтора нет
-              - if: >-
-                  {{ before != 'jammed' and wait.trigger is not none
-                     and wait.trigger.entity_id == 'lock.entryway'
-                     and wait.trigger.to_state.state == 'jammed' }}
+              # lock.open возвращается только после refresh Tedee (до ~11 с). Дальше не ждем:
+              # автоматизация сразу свободна для следующего тапа. 10.12 ожидание после команды
+              # пропустило jammed (он пришел ДО возврата) и 25 с отбрасывало тапы.
+              # Заклинило к моменту возврата команды (до тапа не было jammed) и дверь закрыта -
+              # сами повторяем открытие один раз. Заклинило позже - нужен еще один тап.
+              # jammed + semi_locked - обычный полу-заперт, semi_locked может прийти чуть позже
+              # jammed - даем ему до 3 с.
+              - if: "{{ before != 'jammed' and is_state('lock.entryway', 'jammed') }}"
                 then:
                   - wait_template: "{{ is_state('binary_sensor.entryway_lock_semi_locked', 'on') }}"
                     timeout: "00:00:03"
@@ -255,7 +237,7 @@ automation:
                         target:
                           entity_id: lock.entryway
                         continue_on_error: true
-              # пока ждали, синк-события отбрасывались - отдаем HomeKit все заново
+              # пока шла команда, синк-события отбрасывались - отдаем HomeKit все заново
               - sequence: *sync_homekit
 
           # =========================
