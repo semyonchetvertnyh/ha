@@ -1,14 +1,40 @@
 automation:
-  # Синк Tedee (lock.entryway) <-> HomeKey-ESP32 (v0.9) через MQTT.
-  # На ридере должны быть включены: Always Unlock on HomeKey (тап никогда не запирает,
-  # эха "1" на тап нет), SmartLock Battery Reporting; Dummy Mode (Dumb Switch) - включен.
-  # Брелоки Hikvision DS-K7M102-M (MIFARE Classic 1K) ридер отдает как теги HA
+  # Tedee (lock.entryway) <-> HomeKey-ESP32 (v0.9 + PR #324) через MQTT.
+  #
+  # На ридере: Dummy Mode - ВЫКЛ, Momentary (Home и HomeKey) - ВЫКЛ, Always Unlock on HomeKey
+  # и SmartLock Battery Reporting - вкл. Пин действия не настроен: ридер сам ничего не делает,
+  # current state ему задает только HA.
+  #
+  # Модель ридера (проверено по коду v0.9, LockManager.cpp / MqttManager.cpp):
+  # - homekit/state - СОСТОЯНИЕ ридера (retained), а не канал команд: current, если
+  #   current == target, иначе 4 (цель "не заперт") или 5 (цель "заперт").
+  # - Команда из Дома/Siri и тап HomeKey меняют только target -> 4 или 5.
+  # - set_state ставит current и target сразу -> 0/1 или ничего. Никогда не команда.
+  # - set_target_state / set_current_state дают 4/5, пока current != target.
+  #
+  # Главное правило: 4 ("отпереть") от нас не бывает никогда.
+  # - set_target_state мы шлем только 1 (на locking и перед "заклинил/недоступен"),
+  #   поэтому все наше эхо - это 5. Эхо 5 безопасно: запирающая ветка требует
+  #   unlocked/semi_locked, закрытую дверь и 5 с покоя, а в эти моменты Tedee
+  #   locking/jammed/unavailable.
+  # - Перед set_current_state 2/3 ставим target 1: эхо снова 5, а тайл "Заклинил" в Доме
+  #   по нажатию дает 4 - открыть.
+  # - На unlocking/opening ничего не шлем (эхо было бы 4). Цена: Дом не показывает
+  #   "Открывается...", когда открывают не из Дома.
+  # - Каждый прогон в конце стирает retained homekit/state: команда, отброшенная mode single,
+  #   не всплывет после переподключения к брокеру.
+  #
+  # Сущность lock.entryway_lock_reader (MQTT discovery ридера) отключена: ее команды идут
+  # в set_target_state и дали бы 4 не от человека у двери.
+  #
+  # Брелоки Hikvision DS-K7M102-M (MIFARE Classic 1K) ридер отдает как теги HA.
   - alias: Entryway Lock Reader
     id: entryway_lock_reader
-    # single: пока идет открытие (секунды), повторные тапы отбрасываются, а не копятся
-    # в очереди и не открывают дверь потом, когда уже вошли. Синк-события в это время
-    # тоже теряются - поэтому ветка открытия в конце сама отдает состояние в HomeKit.
-    # Остальные прогоны занимают миллисекунды
+    # single: пока идет открытие, повторные тапы отбрасываются, а не копятся в очереди
+    # (иначе дверь открывалась бы потом, когда уже вошли). Синк-события в это время тоже
+    # теряются, поэтому ветка открытия в конце сама отдает HomeKit все заново.
+    # Каждый синк отдает все сразу (замок + батарея + зарядка): если два события пришли
+    # одновременно и одно отброшено, второе передаст все
     mode: single
     max_exceeded: silent
     trace:
@@ -27,7 +53,7 @@ automation:
 
       - trigger: state
         entity_id: lock.entryway
-        to: null # Any state (ignoring attribute changes)
+        to: null # любое состояние, без изменений атрибутов
         id: physical_changed
 
       # Полу-заперт: Tedee в unknown/jammed + semi_locked on. Мимолетный semi_locked
@@ -44,11 +70,18 @@ automation:
         payload: online
         id: reader_online
 
+      # 4 - просят отпереть, 5 - запереть; 0-3 - состояние, не команда
       - trigger: mqtt
         topic: entryway_lock_homekey/homekit/state
-        id: homekey_command
+        payload: "4"
+        id: homekit_unlock
+      - trigger: mqtt
+        topic: entryway_lock_homekey/homekit/state
+        payload: "5"
+        id: homekit_lock
 
-      # Тап HomeKey (телефон/часы). Обычные NFC-метки (homekey: false) - через триггер tag ниже
+      # Тап HomeKey (телефон/часы). Обычные NFC-метки (homekey: false) - через триггер tag.
+      # Тап по запертому дает еще и 4 - кто пришел первым, тот и открывает, второй отброшен
       - trigger: mqtt
         topic: entryway_lock_homekey/homekey/auth
         value_template: "{{ value_json.homekey | default(false) }}"
@@ -64,99 +97,83 @@ automation:
         id: keyfob_tap
 
     variables:
-      # unknown/jammed + semi_locked = полу-заперт, считаем отдельным стабильным состоянием.
-      # jammed + semi_locked Tedee отдает, когда разблокировка остановилась на полпути -
-      # в HomeKit это не Jammed, а не заперт. Jammed - только без semi_locked
+      # unknown/jammed + semi_locked = полу-заперт, отдельное стабильное состояние.
+      # Для HomeKit это "не заперт", а не Jammed. Jammed - только без semi_locked
       physical: >-
         {% set s = states('lock.entryway') | lower %}
         {{ 'semi_locked' if s in ['unknown', 'jammed'] and is_state('binary_sensor.entryway_lock_semi_locked', 'on') else s }}
+      # Команды из Дома не выполняем первые 2 мин после старта HA или reload: брокер может
+      # отдать застрявший retained 4/5 (нажали в Доме, пока HA лежал).
+      # this.last_changed - строка, отсюда as_datetime
+      commands_ready: "{{ (now() - (this.last_changed | as_datetime)).total_seconds() > 120 }}"
 
     actions:
-      # retained в homekit/state - это состояние ридера, а не команда.
-      # Стираем, чтобы после рестарта HA, переподключения MQTT или reload
-      # автоматизаций брокер не отдал его как новую команду
-      - if: "{{ trigger.id == 'homekey_command' and trigger.payload != '' }}"
-        then:
-          - action: mqtt.publish
-            data:
-              topic: entryway_lock_homekey/homekit/state
-              payload: ""
-              retain: true
-
       - choose:
-
           # =========================
-          # BATTERY -> HOMEKEY
+          # TEDEE (ЗАМОК, БАТАРЕЯ, ЗАРЯДКА) -> HOMEKIT
           # =========================
-          - alias: Update battery level via MQTT
-            conditions: "{{ trigger.id == 'battery_changed' }}"
-            sequence:
-              - action: mqtt.publish
-                data:
-                  topic: entryway_lock_homekey/homekit/set_battery_lvl
-                  payload: "{{ trigger.to_state.state | int }}"
-                  qos: 1
-                  retain: true
-
-          # 0 - не заряжается, 1 - заряжается (нужна прошивка с set_battery_charging, PR #324)
-          - alias: Update battery charging via MQTT
-            conditions: "{{ trigger.id == 'charging_changed' }}"
-            sequence:
-              - action: mqtt.publish
-                data:
-                  topic: entryway_lock_homekey/homekit/set_battery_charging
-                  payload: "{{ 1 if trigger.to_state.state == 'on' else 0 }}"
-                  qos: 1
-                  retain: true
-
-          # =========================
-          # PHYSICAL -> HOMEKEY
-          # =========================
-          # стабильные состояния - одним set_state (current + target сразу, без мигания),
-          # переходные - только target, недоступность - только current
-          - alias: Physical lock changed / reader online -> sync HomeKey
-            # semi_locked по physical_changed не шлем - ждем триггер semi_locked (2 с)
+          # Эта же последовательность (&sync_homekit) повторяется в конце ветки открытия
+          # и при отброшенной команде из Дома
+          - alias: Tedee -> HomeKit
             conditions: >-
-              {{ trigger.id in ['physical_changed', 'semi_locked', 'reader_online']
-                 and not (trigger.id == 'physical_changed' and physical == 'semi_locked') }}
-            sequence:
+              {{ trigger.id in ['battery_changed', 'charging_changed', 'physical_changed',
+                                'semi_locked', 'reader_online'] }}
+            sequence: &sync_homekit
+              # ридер только что подключился - даем ему 2 с подписаться на set_*
+              - if: "{{ trigger.id == 'reader_online' }}"
+                then:
+                  - delay: "00:00:02"
+              # Tedee пишет lock и semi_locked из одного обновления, но наш прогон мог начаться
+              # между ними: на свежем jammed до 3 с ждем semi_locked - обычный полу-заперт
+              # после открытия не должен попасть в Дом как "Заклинил"
+              - if: >-
+                  {{ trigger.id == 'physical_changed' and is_state('lock.entryway', 'jammed')
+                     and is_state('binary_sensor.entryway_lock_semi_locked', 'off') }}
+                then:
+                  - wait_template: "{{ is_state('binary_sensor.entryway_lock_semi_locked', 'on') }}"
+                    timeout: "00:00:03"
+              # состояние пересчитываем: оно могло измениться с начала прогона
+              - variables:
+                  physical: >-
+                    {% set s = states('lock.entryway') | lower %}
+                    {{ 'semi_locked' if s in ['unknown', 'jammed'] and is_state('binary_sensor.entryway_lock_semi_locked', 'on') else s }}
               - choose:
-                  # полу-заперт для HomeKit = не заперт (Unsecured)
-                  - conditions: "{{ physical in ['unlocked', 'open', 'semi_locked', 'locked'] }}"
+                  # стабильное состояние - set_state (current + target сразу).
+                  # Свежий полу-заперт по смене состояния/батареи не шлем - ждем триггер
+                  # semi_locked (2 с); если semi_locked уже держится 2 с - шлем
+                  - conditions: >-
+                      {{ physical in ['unlocked', 'open', 'locked']
+                         or (physical == 'semi_locked'
+                             and (trigger.id not in ['physical_changed', 'battery_changed', 'charging_changed']
+                                  or (now() - states.binary_sensor.entryway_lock_semi_locked.last_changed).total_seconds() >= 2)) }}
                     sequence:
                       - action: mqtt.publish
                         data:
                           topic: entryway_lock_homekey/homekit/set_state
                           payload: "{{ 1 if physical == 'locked' else 0 }}"
                           qos: 1
-
-                  - conditions: "{{ physical in ['unlocking', 'opening', 'locking'] }}"
+                  - conditions: "{{ physical == 'locking' }}"
                     sequence:
                       - action: mqtt.publish
                         data:
                           topic: entryway_lock_homekey/homekit/set_target_state
-                          payload: "{{ 1 if physical == 'locking' else 0 }}"
+                          payload: "1"
                           qos: 1
-
-                  - conditions: "{{ physical == 'jammed' }}"
+                  # заклинил - 2, недоступен - 3; target 1 перед этим - чтобы эхо было 5, а не 4
+                  - conditions: "{{ physical in ['jammed', 'unavailable'] }}"
                     sequence:
                       - action: mqtt.publish
                         data:
-                          topic: entryway_lock_homekey/homekit/set_current_state
-                          payload: "2"
+                          topic: entryway_lock_homekey/homekit/set_target_state
+                          payload: "1"
                           qos: 1
-
-                  # unknown у Tedee бывает мимолетным между состояниями - его не шлем
-                  - conditions: "{{ physical == 'unavailable' }}"
-                    sequence:
                       - action: mqtt.publish
                         data:
                           topic: entryway_lock_homekey/homekit/set_current_state
-                          payload: "3"
+                          payload: "{{ 2 if physical == 'jammed' else 3 }}"
                           qos: 1
-
-              # после перезагрузки ридера отдаем и батарею с зарядкой
-              - if: "{{ trigger.id == 'reader_online' and states('sensor.entryway_lock_battery') | is_number }}"
+                  # unlocking/opening и мимолетный unknown не шлем
+              - if: "{{ states('sensor.entryway_lock_battery') | is_number }}"
                 then:
                   - action: mqtt.publish
                     data:
@@ -164,7 +181,8 @@ automation:
                       payload: "{{ states('sensor.entryway_lock_battery') | int }}"
                       qos: 1
                       retain: true
-              - if: "{{ trigger.id == 'reader_online' and states('binary_sensor.entryway_lock_charging') in ['on', 'off'] }}"
+              # 0 - не заряжается, 1 - заряжается (прошивка с PR #324)
+              - if: "{{ states('binary_sensor.entryway_lock_charging') in ['on', 'off'] }}"
                 then:
                   - action: mqtt.publish
                     data:
@@ -174,74 +192,138 @@ automation:
                       retain: true
 
           # =========================
-          # HOMEKEY TAP / БРЕЛОК / "ОТПЕРЕТЬ" ИЗ ДОМА -> OPEN
+          # ТАП / БРЕЛОК / "ОТПЕРЕТЬ" ИЗ ДОМА -> ОТКРЫТЬ
           # =========================
-          # Команда уходит сразу. Если Tedee занят (едет после автозакрытия), интеграция
-          # выполнит ее, как только он освободится - это ограничение Tedee, не наше.
-          # Команда "0" из Дома - только по запертому/заклинившему и не раньше 3 с после
-          # смены состояния Tedee. Полу-заперт в HomeKit = Unsecured, настоящей команды "0"
-          # в нем быть не может - это эхо нашего же set_state 0 (так 09.12 дверь открылась
-          # сама после ручного открытия изнутри). 3 с отсекают эхо после устаревшего locked
-          - alias: HomeKey / keyfob tap / Home app unlock -> open
+          # Тап - всегда реальное действие: открываем из любого состояния (и полу-запертого),
+          # кроме недоступного и уже открытого. Если Tedee едет, интеграция выполнит команду,
+          # как только он освободится.
+          # "Отпереть" из Дома (4) - по запертому и по заклинившему: 4 от нас не бывает
+          # (см. шапку). Заклинивший - если jammed держится >5 с: если ридер потеряет наш
+          # set_target_state 1 (подписка QoS 0), эхо set_current_state 2 будет 4 - оно приходит
+          # через миллисекунды после смены состояния, а человек жмет тайл позже.
+          # В остальных состояниях выполнять нечего - ветка ниже вернет Дому реальное состояние
+          - alias: Tap / keyfob / Home unlock -> open
             conditions: >-
-              {{ physical not in ['unavailable', 'open', 'opening']
-                 and (trigger.id in ['homekey_tap', 'keyfob_tap']
-                      or (trigger.id == 'homekey_command' and trigger.payload == '0'
-                          and physical in ['locked', 'jammed']
-                          and (now() - states.lock.entryway.last_changed).total_seconds() > 3)) }}
+              {{ (trigger.id in ['homekey_tap', 'keyfob_tap']
+                  and physical not in ['unavailable', 'open', 'opening'])
+                 or (trigger.id == 'homekit_unlock' and commands_ready
+                     and (physical == 'locked'
+                          or (physical == 'jammed'
+                              and (now() - states.lock.entryway.last_changed).total_seconds() > 5))) }}
             sequence:
               - variables:
-                  started: "{{ now().timestamp() }}"
+                  before: "{{ physical }}" # полу-заперт != заклинил
               - action: lock.open
                 target:
                   entity_id: lock.entryway
                 continue_on_error: true
-              # Держим автоматизацию занятой, пока замок не открылся или дверь не открыли:
-              # повторные тапы в это время отбрасываются (mode single).
-              # Tedee отдает состояния шагами ~10 с, поэтому ждем до 25 с
-              - wait_template: >-
-                  {{ (states('lock.entryway') in ['opening', 'open', 'unlocked', 'jammed']
-                      and as_timestamp(states.lock.entryway.last_changed) > started | float)
-                     or as_timestamp(states.binary_sensor.entryway_door.last_changed) > started | float }}
+              # lock.open возвращается после оптимистичного unlocking и refresh, который часто
+              # отдает старое состояние. Поэтому ждем триггером: он видит только изменения
+              # ПОСЛЕ этой точки. Держим автоматизацию занятой (повторные тапы отбрасываются),
+              # пока замок не пришел в итоговое состояние или дверь не открыли.
+              # unknown - только если держится 2 с (обычный полу-заперт), мимолетный при
+              # движении (~0.4 с) пропускаем. Tedee отдает состояния шагами ~10 с, ждем до 25 с
+              - wait_for_trigger:
+                  - trigger: state
+                    entity_id: lock.entryway
+                    to: [open, unlocked, jammed, unavailable]
+                  - trigger: state
+                    entity_id: lock.entryway
+                    to: unknown
+                    for: "00:00:02"
+                  - trigger: state
+                    entity_id: binary_sensor.entryway_door
+                    to: null
                 timeout: "00:00:25"
-              # Заклинило при отпирании и дверь еще не открывали - одна повторная попытка
+              # Заклинило в ЭТОМ открытии (переход в jammed после команды) - еще одна попытка,
+              # если дверь не трогали. jammed + semi_locked - обычный полу-заперт после открытия,
+              # повтор не нужен; semi_locked может обновиться чуть позже jammed - даем ему до 3 с.
+              # Был заклинен еще до тапа - перехода нет, повтора нет
               - if: >-
-                  {{ is_state('lock.entryway', 'jammed')
-                     and as_timestamp(states.binary_sensor.entryway_door.last_changed) < started | float }}
+                  {{ before != 'jammed' and wait.trigger is not none
+                     and wait.trigger.entity_id == 'lock.entryway'
+                     and wait.trigger.to_state.state == 'jammed' }}
                 then:
-                  - action: lock.open
-                    target:
-                      entity_id: lock.entryway
-                    continue_on_error: true
-              # Пока ждали, синк-события отбрасывались - отдаем HomeKit текущее состояние
-              - variables:
-                  now_state: "{{ states('lock.entryway') }}"
-              - choose:
-                  - conditions: "{{ now_state in ['unlocked', 'open', 'locked'] }}"
-                    sequence:
-                      - action: mqtt.publish
-                        data:
-                          topic: entryway_lock_homekey/homekit/set_state
-                          payload: "{{ 1 if now_state == 'locked' else 0 }}"
-                          qos: 1
-                  - conditions: "{{ now_state in ['unlocking', 'opening'] }}"
-                    sequence:
-                      - action: mqtt.publish
-                        data:
-                          topic: entryway_lock_homekey/homekit/set_target_state
-                          payload: "0"
-                          qos: 1
+                  - wait_template: "{{ is_state('binary_sensor.entryway_lock_semi_locked', 'on') }}"
+                    timeout: "00:00:03"
+                  - if: >-
+                      {{ is_state('lock.entryway', 'jammed')
+                         and is_state('binary_sensor.entryway_lock_semi_locked', 'off')
+                         and is_state('binary_sensor.entryway_door', 'off') }}
+                    then:
+                      - action: lock.open
+                        target:
+                          entity_id: lock.entryway
+                        continue_on_error: true
+              # пока ждали, синк-события отбрасывались - отдаем HomeKit все заново
+              - sequence: *sync_homekit
 
           # =========================
-          # HOMEKEY -> PHYSICAL LOCK (Home app, Siri)
+          # "ЗАПЕРЕТЬ" ИЗ ДОМА / SIRI -> ЗАПЕРЕТЬ
           # =========================
-          # Эхо нашей синхронизации ("1" на locking) видит locking/locked и ничего не делает
-          - alias: HomeKey lock command -> physical lock
+          # Только когда у двери все спокойно: дверь закрыта, а замок, semi_locked и дверь
+          # не менялись 5 с. Это защита от запирания на входящего человека: замок только что
+          # открыли (open - защелка отжата, дверь еще не толкнули) или прилетело наше эхо 5
+          # в момент, когда jammed сменился полу-запертым. Иначе команду отбрасываем,
+          # и ветка ниже вернет Дому "не заперт"
+          - alias: Home lock -> lock
             conditions: >-
-              {{ trigger.id == 'homekey_command'
-                 and trigger.payload == '1'
-                 and physical in ['unlocked', 'open', 'semi_locked'] }}
+              {{ trigger.id == 'homekit_lock' and commands_ready
+                 and physical in ['unlocked', 'semi_locked']
+                 and is_state('binary_sensor.entryway_door', 'off')
+                 and (now() - states.lock.entryway.last_changed).total_seconds() > 5
+                 and (now() - states.binary_sensor.entryway_lock_semi_locked.last_changed).total_seconds() > 5
+                 and (now() - states.binary_sensor.entryway_door.last_changed).total_seconds() > 5 }}
             sequence:
               - action: lock.lock
                 target:
                   entity_id: lock.entryway
+                continue_on_error: true
+              # Обычно после вызова уже locking/locked - дальше Tedee сам пришлет смену состояния,
+              # прогон к тому моменту закончен. Если refresh вернул старое состояние, сразу отдаем
+              # Дому реальное (не ждем: ожидание держало бы автоматизацию и теряло тапы);
+              # когда Tedee поедет, придет обычный physical_changed
+              - if: "{{ states('lock.entryway') not in ['locking', 'locked'] }}"
+                then:
+                  - sequence: *sync_homekit
+
+          # =========================
+          # ОТБРОШЕННАЯ КОМАНДА -> ВЕРНУТЬ ДОМУ РЕАЛЬНОЕ СОСТОЯНИЕ
+          # =========================
+          # Команду не выполнили (уже в нужном состоянии, дверь открыта, первые 2 мин после
+          # старта), а Дом показывает "Открывается/Закрывается..." - возвращаем реальное.
+          # Стабильные состояния - эхо 0/1. Недоступен - эхо 5, которое сюда не попадает.
+          # 5 при заклинившем/недоступном не трогаем: это наше эхо, ответ на него дал бы петлю.
+          # Когда замок едет, Дом поправит следующая смена состояния Tedee
+          # Исключения:
+          # - "Отпереть" по запертому/заклинившему в первые 2 мин после старта не трогаем:
+          #   тап по запертому дает и 4, и auth - прогон синка на 4 отбросил бы тап.
+          #   Тап откроет дверь, и смена состояния поправит Дом;
+          # - "Отпереть" по заклинившему (>5 с не прошло) - только target 1, без current 2:
+          #   эхо будет 5, петли нет;
+          # - "Запереть" при заклинившем/недоступном - это наше эхо, не отвечаем
+          - alias: Ignored Home command -> resync HomeKit
+            conditions: >-
+              {{ (trigger.id == 'homekit_lock' and physical in ['unlocked', 'open', 'semi_locked', 'locked'])
+                 or (trigger.id == 'homekit_unlock'
+                     and physical in ['unlocked', 'open', 'semi_locked', 'locked', 'jammed', 'unavailable']
+                     and not (physical in ['locked', 'jammed'] and not commands_ready)) }}
+            sequence:
+              - if: "{{ trigger.id == 'homekit_unlock' and physical == 'jammed' }}"
+                then:
+                  - action: mqtt.publish
+                    data:
+                      topic: entryway_lock_homekey/homekit/set_target_state
+                      payload: "1"
+                      qos: 1
+                else:
+                  - sequence: *sync_homekit
+
+      # Стираем retained homekit/state в конце каждого прогона: команда, пришедшая, пока
+      # прогон был занят (и отброшенная), не всплывет после переподключения к брокеру.
+      # Ридер на этот топик не подписан, ему это не мешает
+      - action: mqtt.publish
+        data:
+          topic: entryway_lock_homekey/homekit/state
+          payload: ""
+          retain: true
