@@ -127,6 +127,10 @@ automation:
       - platform: state
         entity_id: sensor.dryer_time_remaining
         id: dryer_remaining_changed
+      # После рестарта HA цикл продлений (ветка B) обрывается, а remaining может уже не меняться
+      - platform: homeassistant
+        event: start
+        id: dryer_remaining_changed
       - platform: state
         entity_id: binary_sensor.dryer
         id: dryer_changed
