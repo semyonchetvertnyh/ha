@@ -44,6 +44,10 @@ automation:
       - platform: state
         entity_id: sensor.washer_time_remaining
         id: washer_remaining_changed
+      # После рестарта HA цикл продлений (ветка B) обрывается, а remaining может уже не меняться
+      - platform: homeassistant
+        event: start
+        id: washer_remaining_changed
       - platform: state
         entity_id: binary_sensor.washer
         id: washer_changed
