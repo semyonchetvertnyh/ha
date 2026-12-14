@@ -9,7 +9,8 @@ blueprint:
     interval, in any mode. Whole degrees, 0-37 °C. A switched-off AC ignores the codes.
 
     LED (optional): turns the AC LED switch off while the sleep sensor is on - when the person
-    falls asleep or when the AC is switched on during sleep. The switch-on trigger waits 1.5 s
+    falls asleep or when the AC is switched on during sleep - and back on when the sleep sensor
+    turns off while the AC is running. The switch-on trigger waits 1.5 s
     so the LED switch (template blueprint semyonchetvertnyh/ac_led.yaml) can register that the LED lit up.
   domain: automation
   author: Semyon Chetvertnyh
@@ -95,6 +96,11 @@ triggers:
       seconds: 1
       milliseconds: 500
     id: led_off
+  - trigger: state
+    entity_id: !input asleep_sensor
+    from: "on"
+    to: "off"
+    id: led_on
 
 variables:
   temperature_sensor: !input temperature_sensor
@@ -179,5 +185,25 @@ actions:
               for: "00:00:00"
         sequence:
           - action: switch.turn_off
+            target:
+              entity_id: !input led_switch
+
+      - alias: "LED: turn back on after waking up"
+        conditions:
+          - condition: trigger
+            id: led_on
+          - condition: template
+            value_template: "{{ asleep_sensors | length > 0 and led_switches | length > 0 }}"
+          - condition: state
+            entity_id: !input asleep_sensor
+            state: "off"
+          - condition: climate.is_on
+            target:
+              entity_id: !input climate
+            options:
+              behavior: any
+              for: "00:00:00"
+        sequence:
+          - action: switch.turn_on
             target:
               entity_id: !input led_switch
