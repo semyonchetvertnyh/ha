@@ -43,6 +43,11 @@ sensor:
     name: "Iryna’s Bedroom Humidity"
     unique_id: irynas_bedroom_humidity
     type: mean
+    # Класс явно: иначе после рестарта, пока источники unknown, у группы нет device_class,
+    # и HomeKit Bridge пропускает датчик при сборке аксессуаров.
+    device_class: humidity
+    unit_of_measurement: "%"
+    state_class: measurement
     entities:
       - sensor.irynas_bedroom_presence_sensor_humidity
       - sensor.irynas_bedroom_air_purifier_humidity
