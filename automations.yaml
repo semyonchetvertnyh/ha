@@ -410,56 +410,100 @@
   mode: queued
 - id: '1760812707069'
   alias: Notifications - Vacuum
-  description: ''
+  description: 'Боб: закончил уборку (timer.vacuum finished; отменённый таймер не
+    шлёт), в базе кончилась чистая вода или полон бак грязной - уборка на паузе. Сейчас
+    выключена.'
   triggers:
-  - trigger: event
-    event_type: timer.finished
-    event_data:
+  - event_data:
       entity_id: timer.vacuum
-  conditions:
-  - condition: not
-    conditions:
-    - condition: state
-      entity_id: vacuum.bob
-      state: cleaning
-    alias: If Bob is not Cleaning
+    event_type: timer.finished
+    id: done
+    trigger: event
+  - entity_id: binary_sensor.bob_dock_clean_water_box
+    for: 00:01:00
+    from: 'off'
+    id: clean_water
+    to: 'on'
+    trigger: state
+  - entity_id: binary_sensor.bob_dock_dirty_water_box
+    for: 00:01:00
+    from: 'off'
+    id: dirty_water
+    to: 'on'
+    trigger: state
+  conditions: []
   actions:
-  - if:
-    - alias: If Mode is Mop
-      condition: or
-      conditions:
-      - condition: state
-        entity_id: select.vacuum_mode
-        state: Mop
-      - condition: state
-        entity_id: select.vacuum_mode
-        state: Sweep And Mop
-      - condition: state
-        entity_id: select.vacuum_mode
-        state: Sweep Then Mop
-    then:
-    - action: script.notify
-      metadata: {}
-      data:
-        persons:
-        - person.semyon
-        - person.iryna
-        description: Робот-пылесос Боб закончил влажную уборку.
-        announce: true
-        category: vacuum
-        description_ua: Робот-пилосос Боб закінчив вологе прибирання.
-    else:
-    - action: script.notify
-      metadata: {}
-      data:
-        persons:
-        - person.semyon
-        - person.iryna
-        description: Робот-пылесос Боб закончил уборку.
-        announce: true
-        category: vacuum
-        description_ua: Робот-пилосос Боб закінчив прибирання.
-  mode: single
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: done
+      - condition: not
+        conditions:
+        - condition: state
+          entity_id: vacuum.bob
+          state: cleaning
+      sequence:
+      - else:
+        - action: script.notify
+          data:
+            announce: true
+            category: vacuum
+            description: Робот-пылесос Боб закончил уборку.
+            description_ua: Робот-пилосос Боб закінчив прибирання.
+            persons:
+            - person.semyon
+            - person.iryna
+        if:
+        - condition: state
+          entity_id: select.living_room_bob_cleaning_mode
+          state:
+          - vac_and_mop
+          - mop
+        then:
+        - action: script.notify
+          data:
+            announce: true
+            category: vacuum
+            description: Робот-пылесос Боб закончил влажную уборку.
+            description_ua: Робот-пилосос Боб закінчив вологе прибирання.
+            persons:
+            - person.semyon
+            - person.iryna
+    - conditions:
+      - condition: trigger
+        id: clean_water
+      sequence:
+      - action: script.notify
+        data:
+          announce: false
+          category: vacuum
+          description: В базе Боба кончилась чистая вода{% if is_state('binary_sensor.bob_cleaning',
+            'on') %}, уборка на паузе ({{ states('sensor.bob_cleaning_progress') }}%){%
+            endif %}. Долейте воду.
+          description_ua: У базі Боба закінчилась чиста вода{% if is_state('binary_sensor.bob_cleaning',
+            'on') %}, прибирання на паузі ({{ states('sensor.bob_cleaning_progress')
+            }}%){% endif %}. Долийте воду.
+          persons:
+          - person.semyon
+          - person.iryna
+    - conditions:
+      - condition: trigger
+        id: dirty_water
+      sequence:
+      - action: script.notify
+        data:
+          announce: false
+          category: vacuum
+          description: В базе Боба полон бак грязной воды{% if is_state('binary_sensor.bob_cleaning',
+            'on') %}, уборка на паузе ({{ states('sensor.bob_cleaning_progress') }}%){%
+            endif %}. Слейте его.
+          description_ua: У базі Боба повний бак брудної води{% if is_state('binary_sensor.bob_cleaning',
+            'on') %}, прибирання на паузі ({{ states('sensor.bob_cleaning_progress')
+            }}%){% endif %}. Злийте його.
+          persons:
+          - person.semyon
+          - person.iryna
+  mode: queued
 - id: '1761231836888'
   alias: Iryna’s Bedroom Air Purifier
   description: Днём - по присутствию в комнате. Пока Ира спит (binary_sensor.iryna_asleep)

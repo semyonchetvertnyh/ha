@@ -21,6 +21,9 @@ template:
 automation:
   - alias: Vacuum
     id: vacuum
+    description: >-
+      Все ушли на 15 мин и Боб сегодня не убирал - запустить уборку. Незакрытая задача
+      робота (bob_cleaning on) не мешает: vacuum.start её продолжит.
     mode: single
     triggers:
       - trigger: state
@@ -34,9 +37,14 @@ automation:
         condition: template
         value_template: >
           {{ (states('sensor.bob_last_clean_begin') | as_datetime | as_local).date() != now().date() }}
-      - condition: state
-        entity_id: binary_sensor.bob_cleaning
-        state: "off"
+      - alias: Боб сейчас не убирает
+        condition: not
+        conditions:
+          - condition: state
+            entity_id: vacuum.bob
+            state:
+              - cleaning
+              - returning
     actions:
       - action: vacuum.set_fan_speed
         target:
@@ -49,6 +57,12 @@ automation:
 
   - alias: Timer - Vacuum
     id: vacuum_timer
+    description: >-
+      Таймер уборки Боба. Убирает - таймер идёт (оставшееся время по прогрессу).
+      Уехал на базу посреди уборки (мойка швабры, дозарядка, нет воды) - пауза.
+      Задача закончилась (bob_cleaning off) - finish. Уборку бросили (пауза дольше 4 ч
+      или начался DND, а Боб стоит на базе) - только отменить таймер, без уведомления
+      "закончил"; в задачу робота не вмешиваемся. Если он потом продолжит, таймер запустится снова.
     mode: restart
     triggers:
       - trigger: state
@@ -57,69 +71,110 @@ automation:
           - binary_sensor.bob_cleaning
           - sensor.bob_cleaning_progress
           - sensor.bob_cleaning_time
+        not_to:
+          - unavailable
+          - unknown
+        id: sync
+      - trigger: state
+        entity_id: timer.vacuum
+        to: paused
+        for:
+          hours: 4
+        id: abandoned
+      - alias: Начался DND Боба (время берётся из его настройки)
+        trigger: template
+        value_template: >
+          {{ is_state('switch.bob_do_not_disturb', 'on')
+             and now().strftime('%H:%M') == states('time.bob_do_not_disturb_begin')[:5] }}
+        id: abandoned
     variables:
-      vacuum_state: "{{ states('vacuum.bob') | lower }}"
-      cleaning_on: "{{ is_state('binary_sensor.bob_cleaning', 'on') }}"
       progress: >
         {% set v = states('sensor.bob_cleaning_progress') | float(0) %}
         {{ [0, [v, 100] | min] | max }}
       elapsed_seconds: >
         {{ (states('sensor.bob_cleaning_time') | float(0) * 60) | round(0) | int }}
-      total_seconds: >
+      remaining_seconds: >
         {% if progress > 0 and elapsed_seconds > 0 %}
-          {{ (elapsed_seconds / (progress / 100)) | round(0, 'ceil') | int }}
+          {% set total = (elapsed_seconds / (progress / 100)) | round(0, 'ceil') | int %}
+          {{ [total - elapsed_seconds, 0] | max }}
         {% else %}
           0
         {% endif %}
-      remaining_seconds: >
-        {% if total_seconds > elapsed_seconds %}
-          {{ total_seconds - elapsed_seconds }}
-        {% else %}
-          1
-        {% endif %}
     actions:
       - choose:
-          - conditions:
-              - condition: template
-                value_template: "{{ vacuum_state in ['returning', 'error'] and cleaning_on }}"
-            sequence:
+          - alias: Уборку бросили - отменить таймер
+            conditions:
+              - condition: trigger
+                id: abandoned
               - condition: state
                 entity_id: timer.vacuum
-                state: active
-              - action: timer.pause
+                state: paused
+              - condition: state
+                entity_id: binary_sensor.bob_cleaning
+                state: "on"
+              - condition: state
+                entity_id: sensor.bob_status
+                state:
+                  - charging
+                  - charging_complete
+                  - idle
+            sequence:
+              - action: timer.cancel
                 target:
                   entity_id: timer.vacuum
 
-          - conditions:
-              - condition: template
-                value_template: "{{ vacuum_state == 'returning' or not cleaning_on }}"
+          - alias: Задача закончилась
+            conditions:
+              - condition: trigger
+                id: sync
+              - condition: state
+                entity_id: binary_sensor.bob_cleaning
+                state: "off"
+              - condition: state
+                entity_id: timer.vacuum
+                state:
+                  - active
+                  - paused
             sequence:
-              - condition: template
-                value_template: "{{ states('timer.vacuum') in ['active', 'paused'] }}"
               - action: timer.finish
                 target:
                   entity_id: timer.vacuum
 
-          - conditions:
-              - condition: template
-                value_template: "{{ vacuum_state == 'cleaning' and remaining_seconds > 0 }}"
+          - alias: Уехал на базу посреди уборки - пауза
+            conditions:
+              - condition: trigger
+                id: sync
+              - condition: state
+                entity_id: binary_sensor.bob_cleaning
+                state: "on"
+              - condition: not
+                conditions:
+                  - condition: state
+                    entity_id: vacuum.bob
+                    state: cleaning
+              - condition: state
+                entity_id: timer.vacuum
+                state: active
             sequence:
-              - choose:
-                  - conditions:
-                      - condition: state
-                        entity_id: timer.vacuum
-                        state: paused
-                    sequence:
-                      - action: timer.start
-                        target:
-                          entity_id: timer.vacuum
-                  - conditions: []
-                    sequence:
-                      - action: timer.start
-                        target:
-                          entity_id: timer.vacuum
-                        data:
-                          duration: "{{ remaining_seconds }}"
+              - action: timer.pause
+                target:
+                  entity_id: timer.vacuum
+
+          - alias: Убирает - запустить или подвинуть таймер
+            conditions:
+              - condition: trigger
+                id: sync
+              - condition: state
+                entity_id: vacuum.bob
+                state: cleaning
+              - condition: template
+                value_template: "{{ remaining_seconds | int > 0 }}"
+            sequence:
+              - action: timer.start
+                target:
+                  entity_id: timer.vacuum
+                data:
+                  duration: "{{ remaining_seconds | int }}"
 
   - alias: Timer - Vacuum Mop drying
     id: vacuum_mop_drying_timer
