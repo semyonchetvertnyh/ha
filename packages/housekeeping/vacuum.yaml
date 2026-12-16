@@ -52,28 +52,9 @@ template:
         state: >
           {% from 'bob_rooms.jinja' import macro_bob_rooms %}
           {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).done | count }}
-        attributes:
-          rooms: >
-            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
-            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).rooms }}
-          done: >
-            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
-            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).done }}
-          current: >
-            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
-            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).current }}
-          visited: >
-            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
-            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).visited }}
-          order: >
-            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
-            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).order }}
-          finished: >
-            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
-            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).finished }}
-          complete: >
-            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
-            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).complete }}
+        attributes: >
+          {% from 'bob_rooms.jinja' import macro_bob_rooms %}
+          {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes) }}
 
 automation:
   - alias: Vacuum
