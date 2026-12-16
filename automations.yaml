@@ -697,12 +697,23 @@
   mode: single
 - id: '1764069127198'
   alias: Knob - Semyon’s Bedroom
-  description: ''
+  description: Нажатие - цикл сцен Hue как у прикроватной кнопки (из выключенного
+    - сцена режима), удержание - выключить, вращение - яркость, нажать и крутить -
+    температура.
   use_blueprint:
     input:
       knob_topic: zigbee2mqtt/Semyon’s Bedroom Knob
       target_light:
         entity_id: light.semyons_bedroom
+      scene_select: select.semyons_bedroom_scene
+      scene_cycle:
+      - Night-time
+      - Sleepy
+      - Unwind
+      - Storybook
+      - Shine
+      - Arise
+      mode_sensor: sensor.semyons_bedroom_light_mode
     path: semyonchetvertnyh/light_aqara_knob.yaml
 - id: '1764312603111'
   alias: Notifications - Coffeemaker
