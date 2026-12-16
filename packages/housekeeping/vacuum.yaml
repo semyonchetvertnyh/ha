@@ -18,6 +18,85 @@ template:
         state: "{{ state_attr('timer.vacuum', 'finishes_at') }}"
         availability: "{{ is_state('timer.vacuum', 'active') }}"
 
+  # Пройденные комнаты Боба. Порядок мытья постоянный: кухня, гостиная, ванная,
+  # спальня Ирины, спальня Семёна. Комната достигнута, когда Боб со шваброй убирает
+  # в ней 2,5 мин подряд (гостиная мелькает при проезде, это короче). Комнаты до
+  # самой дальней достигнутой пройдены. Задача закончилась (bob_cleaning off) -
+  # пройдена и текущая. Ковры в начале (швабра снята) не считаются.
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.bob_cleaning
+        from: "off"
+        to: "on"
+        id: start
+      - trigger: state
+        entity_id: sensor.bob_current_room
+        to: ~
+        for:
+          seconds: 150
+        id: dwell
+      - trigger: state
+        entity_id: vacuum.bob
+        to: cleaning
+        for:
+          seconds: 150
+        id: dwell
+      - trigger: state
+        entity_id: binary_sensor.bob_cleaning
+        from: "on"
+        to: "off"
+        id: finish
+    actions:
+      - variables:
+          rooms:
+            - kitchen
+            - living_room
+            - bathroom
+            - irynas_bedroom
+            - semyons_bedroom
+          reached: >
+            {% set order = {'Kitchen': 0, 'Living Room': 1, 'Bathroom': 2,
+                            'Iryna’s Bedroom': 3, 'Semyon’s Bedroom': 4} %}
+            {% set prev = (this.attributes.reached if this.attributes.reached is defined else -1) | int(-1) %}
+            {% set room = states('sensor.bob_current_room') %}
+            {% set settled = timedelta(seconds=149) %}
+            {% if trigger.id == 'start' %}
+              -1
+            {% elif trigger.id == 'dwell'
+                 and room in order
+                 and is_state('binary_sensor.bob_cleaning', 'on')
+                 and is_state('binary_sensor.bob_mop_attached', 'on')
+                 and is_state('vacuum.bob', 'cleaning')
+                 and now() - states.sensor.bob_current_room.last_changed >= settled
+                 and now() - states.vacuum.bob.last_changed >= settled %}
+              {{ [prev, order[room]] | max }}
+            {% else %}
+              {{ prev }}
+            {% endif %}
+          finished: >
+            {% if trigger.id == 'start' %}
+              false
+            {% elif trigger.id == 'finish' %}
+              true
+            {% else %}
+              {{ this.attributes.finished | default(false) }}
+            {% endif %}
+          done: >
+            {% set n = reached | int + 1 if finished | bool else [reached | int, 0] | max %}
+            {{ rooms[:n] }}
+    sensor:
+      - name: Bob Cleaned rooms
+        unique_id: bob_cleaned_rooms
+        icon: mdi:floor-plan
+        state: "{{ done | count }}"
+        attributes:
+          rooms: "{{ rooms }}"
+          done: "{{ done }}"
+          current: >
+            {{ rooms[reached | int] if reached | int >= 0 and not finished | bool else none }}
+          reached: "{{ reached | int }}"
+          finished: "{{ finished | bool }}"
+
 automation:
   - alias: Vacuum
     id: vacuum
