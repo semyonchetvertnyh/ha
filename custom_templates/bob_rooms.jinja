@@ -1,39 +1,55 @@
 {#- Пройденные комнаты Боба для sensor.bob_cleaned_rooms (packages/housekeeping/vacuum.yaml).
-    Порядок мытья постоянный. Комната достигнута, когда Боб со шваброй убирает в ней
-    2,5 мин подряд; всё до самой дальней достигнутой пройдено. finish = пройдена и текущая.
-    trigger_id: start / dwell / finish; prev_* - прошлые атрибуты сенсора (this). -#}
-{% macro macro_bob_rooms(trigger_id, prev_reached, prev_finished, returns) -%}
-  {%- set rooms = ['kitchen', 'living_room', 'bathroom', 'irynas_bedroom', 'semyons_bedroom'] -%}
-  {%- set order = {'Kitchen': 0, 'Living Room': 1, 'Bathroom': 2,
-                   'Iryna’s Bedroom': 3, 'Semyon’s Bedroom': 4} -%}
-  {%- set prev = prev_reached | int(-1) -%}
+    Порядок комнат не задан: он берётся из того, как Боб реально ездит, и запоминается
+    с последней полной уборки (order). Комната засчитана как посещённая, когда Боб со
+    шваброй убирает в ней 2,5 мин подряд (проезды через гостиную короче). Пройдены все
+    посещённые, кроме текущей. В конце задачи текущая засчитывается, только если уборка
+    полная: Боб побывал во всех комнатах прошлого порядка или закончил в его последней.
+    trigger_id: start / dwell / finish; prev - атрибуты сенсора до срабатывания (this). -#}
+{% macro bob_room_slug(name) -%}
+  {{- name | lower | replace('’', '') | replace("'", '') | replace(' ', '_') -}}
+{%- endmacro %}
+
+{% macro macro_bob_rooms(trigger_id, prev, returns) -%}
+  {%- set default_order = ['kitchen', 'living_room', 'bathroom', 'irynas_bedroom', 'semyons_bedroom'] -%}
+  {%- set order = prev.order if prev.order is defined and prev.order else default_order -%}
+  {%- set visited = prev.visited if prev.visited is defined and prev.visited else [] -%}
+  {%- set current = prev.current if prev.current is defined else none -%}
+  {%- set finished = prev.finished if prev.finished is defined else false -%}
+  {%- set complete = prev.complete if prev.complete is defined else false -%}
   {%- set room = states('sensor.bob_current_room') -%}
   {%- set settled = timedelta(seconds=149) -%}
-  {%- set reached = prev -%}
   {%- if trigger_id == 'start' -%}
-    {%- set reached = -1 -%}
+    {%- set visited = [] -%}
+    {%- set current = none -%}
+    {%- set finished = false -%}
+    {%- set complete = false -%}
   {%- elif trigger_id == 'dwell'
-       and room in order
+       and room not in ['unknown', 'unavailable']
        and is_state('binary_sensor.bob_cleaning', 'on')
        and is_state('binary_sensor.bob_mop_attached', 'on')
        and is_state('vacuum.bob', 'cleaning')
        and now() - states.sensor.bob_current_room.last_changed >= settled
        and now() - states.vacuum.bob.last_changed >= settled -%}
-    {%- set reached = [prev, order[room]] | max -%}
-  {%- endif -%}
-  {%- if trigger_id == 'start' -%}
-    {%- set finished = false -%}
-  {%- elif trigger_id == 'finish' -%}
+    {%- set current = bob_room_slug(room) -%}
+    {%- if current not in visited -%}
+      {%- set visited = visited + [current] -%}
+    {%- endif -%}
+  {%- elif trigger_id == 'finish' and not finished -%}
     {%- set finished = true -%}
-  {%- else -%}
-    {%- set finished = prev_finished | bool(false) -%}
+    {%- set complete = visited | count > 0
+          and (order | reject('in', visited) | list | count == 0 or current == order[-1]) -%}
+    {%- if complete -%}
+      {%- set order = visited + (order | reject('in', visited) | list) if current == order[-1] else visited -%}
+    {%- endif -%}
   {%- endif -%}
-  {%- set n = reached + 1 if finished else [reached, 0] | max -%}
+  {%- set done = visited if complete else visited | reject('eq', current) | list -%}
   {%- do returns({
-        'rooms': rooms,
-        'reached': reached,
+        'rooms': visited + (order | reject('in', visited) | list),
+        'done': done,
+        'current': none if finished else current,
+        'visited': visited,
+        'order': order,
         'finished': finished,
-        'done': rooms[:n],
-        'current': rooms[reached] if reached >= 0 and not finished else none
+        'complete': complete
       }) -%}
 {%- endmacro %}

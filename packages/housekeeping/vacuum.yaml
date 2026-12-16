@@ -18,11 +18,10 @@ template:
         state: "{{ state_attr('timer.vacuum', 'finishes_at') }}"
         availability: "{{ is_state('timer.vacuum', 'active') }}"
 
-  # Пройденные комнаты Боба. Порядок мытья постоянный: кухня, гостиная, ванная,
-  # спальня Ирины, спальня Семёна. Комната достигнута, когда Боб со шваброй убирает
-  # в ней 2,5 мин подряд (гостиная мелькает при проезде, это короче). Комнаты до
-  # самой дальней достигнутой пройдены. Задача закончилась (bob_cleaning off) -
-  # пройдена и текущая. Ковры в начале (швабра снята) не считаются.
+  # Пройденные комнаты Боба для полоски на панели. Порядок не задан: сенсор берёт его
+  # из того, как Боб реально ездит, и запоминает с последней полной уборки (order),
+  # так что смена порядка в приложении подхватится сама. Логика и правила в макросе
+  # custom_templates/bob_rooms.jinja (this виден только в шаблонах сенсора, не в actions).
   - triggers:
       - trigger: state
         entity_id: binary_sensor.bob_cleaning
@@ -46,32 +45,35 @@ template:
         from: "on"
         to: "off"
         id: finish
-    # this (прошлое состояние) доступен только в шаблонах сенсора, не в actions,
-    # поэтому логика в макросе custom_templates/bob_rooms.jinja.
     sensor:
       - name: Bob Cleaned rooms
         unique_id: bob_cleaned_rooms
         icon: mdi:floor-plan
         state: >
           {% from 'bob_rooms.jinja' import macro_bob_rooms %}
-          {% set r = (macro_bob_rooms | as_function)(trigger.id, this.attributes.reached | default(-1), this.attributes.finished | default(false)) %}
-          {{ r.done | count }}
+          {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).done | count }}
         attributes:
           rooms: >
             {% from 'bob_rooms.jinja' import macro_bob_rooms %}
-            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes.reached | default(-1), this.attributes.finished | default(false)).rooms }}
+            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).rooms }}
           done: >
             {% from 'bob_rooms.jinja' import macro_bob_rooms %}
-            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes.reached | default(-1), this.attributes.finished | default(false)).done }}
+            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).done }}
           current: >
             {% from 'bob_rooms.jinja' import macro_bob_rooms %}
-            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes.reached | default(-1), this.attributes.finished | default(false)).current }}
-          reached: >
+            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).current }}
+          visited: >
             {% from 'bob_rooms.jinja' import macro_bob_rooms %}
-            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes.reached | default(-1), this.attributes.finished | default(false)).reached }}
+            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).visited }}
+          order: >
+            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
+            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).order }}
           finished: >
             {% from 'bob_rooms.jinja' import macro_bob_rooms %}
-            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes.reached | default(-1), this.attributes.finished | default(false)).finished }}
+            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).finished }}
+          complete: >
+            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
+            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes).complete }}
 
 automation:
   - alias: Vacuum
