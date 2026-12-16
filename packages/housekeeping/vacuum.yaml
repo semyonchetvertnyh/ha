@@ -46,56 +46,32 @@ template:
         from: "on"
         to: "off"
         id: finish
-    actions:
-      - variables:
-          rooms:
-            - kitchen
-            - living_room
-            - bathroom
-            - irynas_bedroom
-            - semyons_bedroom
-          reached: >
-            {% set order = {'Kitchen': 0, 'Living Room': 1, 'Bathroom': 2,
-                            'Iryna’s Bedroom': 3, 'Semyon’s Bedroom': 4} %}
-            {% set prev = (this.attributes.reached if this.attributes.reached is defined else -1) | int(-1) %}
-            {% set room = states('sensor.bob_current_room') %}
-            {% set settled = timedelta(seconds=149) %}
-            {% if trigger.id == 'start' %}
-              -1
-            {% elif trigger.id == 'dwell'
-                 and room in order
-                 and is_state('binary_sensor.bob_cleaning', 'on')
-                 and is_state('binary_sensor.bob_mop_attached', 'on')
-                 and is_state('vacuum.bob', 'cleaning')
-                 and now() - states.sensor.bob_current_room.last_changed >= settled
-                 and now() - states.vacuum.bob.last_changed >= settled %}
-              {{ [prev, order[room]] | max }}
-            {% else %}
-              {{ prev }}
-            {% endif %}
-          finished: >
-            {% if trigger.id == 'start' %}
-              false
-            {% elif trigger.id == 'finish' %}
-              true
-            {% else %}
-              {{ this.attributes.finished | default(false) }}
-            {% endif %}
-          done: >
-            {% set n = reached | int + 1 if finished | bool else [reached | int, 0] | max %}
-            {{ rooms[:n] }}
+    # this (прошлое состояние) доступен только в шаблонах сенсора, не в actions,
+    # поэтому логика в макросе custom_templates/bob_rooms.jinja.
     sensor:
       - name: Bob Cleaned rooms
         unique_id: bob_cleaned_rooms
         icon: mdi:floor-plan
-        state: "{{ done | count }}"
+        state: >
+          {% from 'bob_rooms.jinja' import macro_bob_rooms %}
+          {% set r = (macro_bob_rooms | as_function)(trigger.id, this.attributes.reached | default(-1), this.attributes.finished | default(false)) %}
+          {{ r.done | count }}
         attributes:
-          rooms: "{{ rooms }}"
-          done: "{{ done }}"
+          rooms: >
+            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
+            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes.reached | default(-1), this.attributes.finished | default(false)).rooms }}
+          done: >
+            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
+            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes.reached | default(-1), this.attributes.finished | default(false)).done }}
           current: >
-            {{ rooms[reached | int] if reached | int >= 0 and not finished | bool else none }}
-          reached: "{{ reached | int }}"
-          finished: "{{ finished | bool }}"
+            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
+            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes.reached | default(-1), this.attributes.finished | default(false)).current }}
+          reached: >
+            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
+            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes.reached | default(-1), this.attributes.finished | default(false)).reached }}
+          finished: >
+            {% from 'bob_rooms.jinja' import macro_bob_rooms %}
+            {{ (macro_bob_rooms | as_function)(trigger.id, this.attributes.reached | default(-1), this.attributes.finished | default(false)).finished }}
 
 automation:
   - alias: Vacuum
