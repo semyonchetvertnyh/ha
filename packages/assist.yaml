@@ -1,32 +1,5 @@
 script:
 
-  search_google:
-    alias: "Search Google"
-    icon: mdi:google
-    description: >-
-      Makes a Google search to answer questions that are completely unrelated with
-      the smart home and are exclusively about current events or information in
-      real-time like the current president, results of last night's game, release
-      dates, etc.
-    fields:
-      query:
-        name: Query
-        description: The query to search Google for
-        selector:
-          text: null
-        required: true
-    sequence:
-      - action: conversation.process
-        data:
-          agent_id: conversation.google_ai_search
-          text: "{{ query }}"
-        response_variable: result
-      - variables:
-          result:
-            response: "{{ result.response.speech.plain.speech }}"
-      - stop: ""
-        response_variable: result
-
   apple_find_device:
     alias: "Find Apple device(s)"
     icon: mdi:apple
