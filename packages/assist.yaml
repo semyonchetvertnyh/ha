@@ -1,5 +1,38 @@
 script:
 
+  google_search:
+    alias: "Google search"
+    icon: mdi:google
+    mode: parallel
+    description: >-
+      Поиск в Google. Вызывай на любой фактический вопрос не про дом: песни,
+      исполнители, фильмы, люди, места, события, новости, цены, расписания.
+      Передавай вопрос пользователя целой фразой.
+    fields:
+      query:
+        name: Запрос
+        description: Вопрос целой фразой.
+        required: true
+        selector:
+          text:
+    sequence:
+      - action: conversation.process
+        data:
+          agent_id: conversation.google_ai_search
+          text: "{{ query }}"
+        response_variable: search
+        continue_on_error: true
+      - variables:
+          result:
+            answer: >-
+              {% if search is defined and search.response.response_type == 'action_done' %}
+                {{ search.response.speech.plain.speech }}
+              {% else %}
+                НЕ НАШЁЛ: поиск сейчас недоступен.
+              {% endif %}
+      - stop: ""
+        response_variable: result
+
   apple_find_device:
     alias: "Find Apple device(s)"
     icon: mdi:apple
