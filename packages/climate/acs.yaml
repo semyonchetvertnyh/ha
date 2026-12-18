@@ -15,7 +15,7 @@ template:
         icon: mdi:air-conditioner
         availability: "{{ has_value('climate.semyons_bedroom_ac_tuya') }}"
         temperature_unit: "°C"
-        min_temperature: 16
+        min_temperature: 17
         max_temperature: 30
         target_temperature_step: 0.5
         precision: 0.1
@@ -32,13 +32,21 @@ template:
             data:
               hvac_mode: "{{ 'heat_cool' if hvac_mode == 'auto' else hvac_mode }}"
 
-        target_temperature: "{{ state_attr('climate.semyons_bedroom_ac_tuya', 'temperature') }}"
+        # Уставка со сдвигом из custom_templates/ac.jinja: в heat и off кондиционеру уходит на 1°C меньше,
+        # чтобы уставка значила температуру у кровати (Midea с Follow Me держит уставку +1).
+        target_temperature: >
+          {% from 'ac.jinja' import ac_offset %}
+          {% set t = state_attr('climate.semyons_bedroom_ac_tuya', 'temperature') %}
+          {{ t + ac_offset(states('climate.semyons_bedroom_ac_tuya')) | int if is_number(t) else none }}
         set_temperature:
           - action: climate.set_temperature
             target:
               entity_id: climate.semyons_bedroom_ac_tuya
             data:
-              temperature: "{{ temperature }}"
+              temperature: >
+                {% from 'ac.jinja' import ac_offset %}
+                {% set mode = hvac_mode if hvac_mode is defined and hvac_mode else states('climate.semyons_bedroom_ac_tuya') %}
+                {{ temperature - ac_offset(mode) | int }}
 
         preset_modes: "{{ state_attr('climate.semyons_bedroom_ac_tuya', 'preset_modes') }}"
         preset_mode: "{{ state_attr('climate.semyons_bedroom_ac_tuya', 'preset_mode') }}"
@@ -73,7 +81,7 @@ template:
         icon: mdi:air-conditioner
         availability: "{{ has_value('climate.irynas_bedroom_ac_tuya') }}"
         temperature_unit: "°C"
-        min_temperature: 16
+        min_temperature: 17
         max_temperature: 30
         target_temperature_step: 0.5
         precision: 0.1
@@ -90,13 +98,21 @@ template:
             data:
               hvac_mode: "{{ 'heat_cool' if hvac_mode == 'auto' else hvac_mode }}"
 
-        target_temperature: "{{ state_attr('climate.irynas_bedroom_ac_tuya', 'temperature') }}"
+        # Уставка со сдвигом из custom_templates/ac.jinja: в heat и off кондиционеру уходит на 1°C меньше,
+        # чтобы уставка значила температуру у кровати (Midea с Follow Me держит уставку +1).
+        target_temperature: >
+          {% from 'ac.jinja' import ac_offset %}
+          {% set t = state_attr('climate.irynas_bedroom_ac_tuya', 'temperature') %}
+          {{ t + ac_offset(states('climate.irynas_bedroom_ac_tuya')) | int if is_number(t) else none }}
         set_temperature:
           - action: climate.set_temperature
             target:
               entity_id: climate.irynas_bedroom_ac_tuya
             data:
-              temperature: "{{ temperature }}"
+              temperature: >
+                {% from 'ac.jinja' import ac_offset %}
+                {% set mode = hvac_mode if hvac_mode is defined and hvac_mode else states('climate.irynas_bedroom_ac_tuya') %}
+                {{ temperature - ac_offset(mode) | int }}
 
         preset_modes: "{{ state_attr('climate.irynas_bedroom_ac_tuya', 'preset_modes') }}"
         preset_mode: "{{ state_attr('climate.irynas_bedroom_ac_tuya', 'preset_mode') }}"
@@ -131,7 +147,7 @@ template:
         icon: mdi:air-conditioner
         availability: "{{ has_value('climate.living_room_ac_tuya') }}"
         temperature_unit: "°C"
-        min_temperature: 16
+        min_temperature: 17
         max_temperature: 30
         target_temperature_step: 0.5
         precision: 0.1
@@ -148,13 +164,21 @@ template:
             data:
               hvac_mode: "{{ 'heat_cool' if hvac_mode == 'auto' else hvac_mode }}"
 
-        target_temperature: "{{ state_attr('climate.living_room_ac_tuya', 'temperature') }}"
+        # Уставка со сдвигом из custom_templates/ac.jinja: в heat и off кондиционеру уходит на 1°C меньше,
+        # чтобы уставка значила температуру у кровати (Midea с Follow Me держит уставку +1).
+        target_temperature: >
+          {% from 'ac.jinja' import ac_offset %}
+          {% set t = state_attr('climate.living_room_ac_tuya', 'temperature') %}
+          {{ t + ac_offset(states('climate.living_room_ac_tuya')) | int if is_number(t) else none }}
         set_temperature:
           - action: climate.set_temperature
             target:
               entity_id: climate.living_room_ac_tuya
             data:
-              temperature: "{{ temperature }}"
+              temperature: >
+                {% from 'ac.jinja' import ac_offset %}
+                {% set mode = hvac_mode if hvac_mode is defined and hvac_mode else states('climate.living_room_ac_tuya') %}
+                {{ temperature - ac_offset(mode) | int }}
 
         preset_modes: "{{ state_attr('climate.living_room_ac_tuya', 'preset_modes') }}"
         preset_mode: "{{ state_attr('climate.living_room_ac_tuya', 'preset_mode') }}"
