@@ -429,6 +429,11 @@ template:
                 data:
                   hvac_mode: "{{ hvac_mode }}"
 
+        # fan_only здесь off, поэтому и действие off; иначе - как у climate.semyons_bedroom_ac (по компрессору).
+        hvac_action: >
+          {{ 'off' if is_state('climate.semyons_bedroom_ac', 'fan_only')
+             else state_attr('climate.semyons_bedroom_ac', 'hvac_action') }}
+
         target_temperature: "{{ state_attr('climate.semyons_bedroom_ac', 'temperature') }}"
         set_temperature:
           - action: climate.set_temperature

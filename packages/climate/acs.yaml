@@ -32,6 +32,23 @@ template:
             data:
               hvac_mode: "{{ 'heat_cool' if hvac_mode == 'auto' else hvac_mode }}"
 
+        # Греет или ждёт - по компрессору (binary_sensor.*_ac_compressor ниже): tuya_local hvac_action не отдаёт.
+        hvac_action: >
+          {% set mode = states('climate.semyons_bedroom_ac_tuya') %}
+          {% set busy = states('binary_sensor.semyons_bedroom_ac_compressor') %}
+          {% if mode == 'off' %}off
+          {% elif mode == 'fan_only' %}fan
+          {% elif busy not in ['on', 'off'] %}{{ none }}
+          {% elif busy == 'off' %}idle
+          {% elif mode == 'heat' %}heating
+          {% elif mode == 'cool' %}cooling
+          {% elif mode == 'dry' %}drying
+          {% else %}
+            {% set cur = states('sensor.semyons_bedroom_temperature') | float(none) %}
+            {% set tgt = state_attr('climate.semyons_bedroom_ac_tuya', 'temperature') | float(none) %}
+            {{ 'heating' if cur is not none and tgt is not none and cur < tgt else 'cooling' }}
+          {% endif %}
+
         # Уставка со сдвигом из custom_templates/ac.jinja: в heat и off кондиционеру уходит на 1°C меньше,
         # чтобы уставка значила температуру у кровати (Midea с Follow Me держит уставку +1).
         target_temperature: >
@@ -97,6 +114,22 @@ template:
               entity_id: climate.irynas_bedroom_ac_tuya
             data:
               hvac_mode: "{{ 'heat_cool' if hvac_mode == 'auto' else hvac_mode }}"
+
+        hvac_action: >
+          {% set mode = states('climate.irynas_bedroom_ac_tuya') %}
+          {% set busy = states('binary_sensor.irynas_bedroom_ac_compressor') %}
+          {% if mode == 'off' %}off
+          {% elif mode == 'fan_only' %}fan
+          {% elif busy not in ['on', 'off'] %}{{ none }}
+          {% elif busy == 'off' %}idle
+          {% elif mode == 'heat' %}heating
+          {% elif mode == 'cool' %}cooling
+          {% elif mode == 'dry' %}drying
+          {% else %}
+            {% set cur = states('sensor.irynas_bedroom_temperature') | float(none) %}
+            {% set tgt = state_attr('climate.irynas_bedroom_ac_tuya', 'temperature') | float(none) %}
+            {{ 'heating' if cur is not none and tgt is not none and cur < tgt else 'cooling' }}
+          {% endif %}
 
         # Уставка со сдвигом из custom_templates/ac.jinja: в heat и off кондиционеру уходит на 1°C меньше,
         # чтобы уставка значила температуру у кровати (Midea с Follow Me держит уставку +1).
@@ -164,6 +197,22 @@ template:
             data:
               hvac_mode: "{{ 'heat_cool' if hvac_mode == 'auto' else hvac_mode }}"
 
+        hvac_action: >
+          {% set mode = states('climate.living_room_ac_tuya') %}
+          {% set busy = states('binary_sensor.living_room_ac_compressor') %}
+          {% if mode == 'off' %}off
+          {% elif mode == 'fan_only' %}fan
+          {% elif busy not in ['on', 'off'] %}{{ none }}
+          {% elif busy == 'off' %}idle
+          {% elif mode == 'heat' %}heating
+          {% elif mode == 'cool' %}cooling
+          {% elif mode == 'dry' %}drying
+          {% else %}
+            {% set cur = states('sensor.living_room_temperature') | float(none) %}
+            {% set tgt = state_attr('climate.living_room_ac_tuya', 'temperature') | float(none) %}
+            {{ 'heating' if cur is not none and tgt is not none and cur < tgt else 'cooling' }}
+          {% endif %}
+
         # Уставка со сдвигом из custom_templates/ac.jinja: в heat и off кондиционеру уходит на 1°C меньше,
         # чтобы уставка значила температуру у кровати (Midea с Follow Me держит уставку +1).
         target_temperature: >
@@ -206,6 +255,31 @@ template:
               entity_id: climate.living_room_ac_tuya
             data:
               swing_horizontal_mode: "{{ swing_horizontal_mode }}"
+
+  # Компрессор работает: реле больше 150 Вт (простой - до ~70 Вт, компрессор - от ~400 Вт).
+  # Задержки гасят скачки мощности на старте и короткие запуски, остаются только настоящие циклы.
+  - binary_sensor:
+      - name: "Semyon’s Bedroom AC Compressor"
+        unique_id: semyons_bedroom_ac_compressor
+        device_class: running
+        availability: "{{ has_value('sensor.semyons_bedroom_ac_power') }}"
+        state: "{{ states('sensor.semyons_bedroom_ac_power') | float(0) > 150 }}"
+        delay_on: "00:01:00"
+        delay_off: "00:02:00"
+      - name: "Iryna’s Bedroom AC Compressor"
+        unique_id: irynas_bedroom_ac_compressor
+        device_class: running
+        availability: "{{ has_value('sensor.irynas_bedroom_ac_power') }}"
+        state: "{{ states('sensor.irynas_bedroom_ac_power') | float(0) > 150 }}"
+        delay_on: "00:01:00"
+        delay_off: "00:02:00"
+      - name: "Living Room AC Compressor"
+        unique_id: living_room_ac_compressor
+        device_class: running
+        availability: "{{ has_value('sensor.living_room_ac_power') }}"
+        state: "{{ states('sensor.living_room_ac_power') | float(0) > 150 }}"
+        delay_on: "00:01:00"
+        delay_off: "00:02:00"
 
   # LED переключается только ИК-командой toggle_led без обратной связи, поэтому состояние держит сам
   # переключатель: загорается сам при включении кондиционера, гаснет при выключении.
