@@ -5,8 +5,8 @@ blueprint:
   name: Midea AC - Follow Me and LED
   description: >
     Follow Me: sends the temperature of a room sensor to a Midea AC as IR "FollowMe" codes
-    through a Broadlink remote - whenever the rounded value changes and at least every update
-    interval, in any mode. Whole degrees, 0-37 °C. A switched-off AC ignores the codes.
+    through a Broadlink remote - whenever the rounded value changes, right after the AC mode or
+    setpoint changes (a Wi-Fi command resets Follow Me) and at least every update interval, in any mode. Whole degrees, 0-37 °C. A switched-off AC ignores the codes.
 
     LED (optional): turns the AC LED switch off while the sleep sensor is on - when the person
     falls asleep or when the AC is switched on during sleep - and back on when the sleep sensor
@@ -82,6 +82,16 @@ triggers:
     id: follow_me
   - trigger: time_pattern
     minutes: !input update_interval
+    id: follow_me
+  # Any Wi-Fi command (mode, setpoint) makes the AC drop Follow Me and read its own ceiling sensor,
+  # which can stop the compressor. Resend right away instead of waiting for the interval.
+  - trigger: state
+    entity_id: !input climate
+    attribute: temperature
+    id: follow_me
+  - trigger: state
+    entity_id: !input climate
+    not_to: ["unavailable", "unknown"]
     id: follow_me
   - trigger: state
     entity_id: !input asleep_sensor
