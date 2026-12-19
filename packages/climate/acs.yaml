@@ -156,23 +156,9 @@ template:
             data:
               preset_mode: "{{ preset_mode }}"
 
-        swing_modes: "{{ state_attr('climate.irynas_bedroom_ac_tuya', 'swing_modes') }}"
-        swing_mode: "{{ state_attr('climate.irynas_bedroom_ac_tuya', 'swing_mode') }}"
-        set_swing_mode:
-          - action: climate.set_swing_mode
-            target:
-              entity_id: climate.irynas_bedroom_ac_tuya
-            data:
-              swing_mode: "{{ swing_mode }}"
-
-        swing_horizontal_modes: "{{ state_attr('climate.irynas_bedroom_ac_tuya', 'swing_horizontal_modes') }}"
-        swing_horizontal_mode: "{{ state_attr('climate.irynas_bedroom_ac_tuya', 'swing_horizontal_mode') }}"
-        set_swing_horizontal_mode:
-          - action: climate.set_swing_horizontal_mode
-            target:
-              entity_id: climate.irynas_bedroom_ac_tuya
-            data:
-              swing_horizontal_mode: "{{ swing_horizontal_mode }}"
+        # Swing у Иры зафиксирован (19.12, решение Семёна): вертикальный off, горизонтальный on.
+        # В обёртке его нет, поэтому HomeKit (он слал swing при включении из Дома) его не трогает.
+        # Поменять - на самом кондиционере climate.irynas_bedroom_ac_tuya или пультом.
 
   # То же для гостиной: температура с датчика Aqara (sensor.living_room_temperature).
       - name: "Living Room AC"
