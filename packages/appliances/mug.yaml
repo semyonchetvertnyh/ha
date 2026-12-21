@@ -1,0 +1,31 @@
+# Кружка Ember (Semyon's Mug)
+#
+# Charging: интеграция ember_mug даёт только процент и "на подставке" (Power).
+# Заряжается = на подставке, < 100% и последний шаг заряда был вверх.
+# Только по событиям, без опроса. Обрывы Bluetooth (unavailable) не сбрасывают состояние.
+template:
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.semyons_mug_power
+        to: ["on", "off"]
+        id: power
+      - trigger: state
+        entity_id: sensor.semyons_mug_battery
+        not_from: ["unknown", "unavailable"]
+        not_to: ["unknown", "unavailable"]
+        id: battery
+    binary_sensor:
+      - name: "Semyon's Mug Charging"
+        unique_id: semyons_mug_charging
+        device_class: battery_charging
+        state: >
+          {% set on_base = is_state('binary_sensor.semyons_mug_power', 'on') %}
+          {% set level = states('sensor.semyons_mug_battery') | float(0) %}
+          {% if not on_base or level >= 100 %}
+            false
+          {% elif trigger.id == 'battery' %}
+            {{ trigger.to_state.state | float(0) > trigger.from_state.state | float(0) }}
+          {% else %}
+            {# power on: только что поставили - ждём роста; вернулась связь - оставляем как было #}
+            {{ trigger.from_state.state != 'off' and this.state == 'on' }}
+          {% endif %}
