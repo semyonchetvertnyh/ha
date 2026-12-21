@@ -65,13 +65,25 @@ template:
           scene_entity: >
             scene.semyons_bedroom_{{ scenes[mode | trim] | lower | replace('-', '_') }}
 
+input_number:
+  # Позиция в цикле сцен кноба: HA помнит её сам и не читает с моста,
+  # который отвечает раз в секунду. -1 - горит сцена режима не из цикла.
+  semyons_bedroom_knob_scene_position:
+    name: "Semyon’s Bedroom Knob Scene Position"
+    icon: mdi:numeric
+    min: -1
+    max: 20
+    step: 1
+    mode: box
+
 automation:
   - alias: Scenes - Semyon's Bedroom
     id: scenes_semyons_bedroom
     description: >-
       Ведёт свет в спальне Семёна сценами Hue по режиму (sensor.semyons_bedroom_light_mode).
       Смена режима при горящем нетронутом свете - плавный переход за 30 мин.
-      Включили свет без сцены (автосвет, Дом, Siri, Джарвис) - сразу сцена режима.
+      Включили свет без сцены (Дом, Siri, Джарвис, тумблер в приложении Hue) - сразу
+      сцена режима. Автосвет и кноб вызывают сцену сами, сюда не попадают.
       Кнопки Hue и ручной выбор сцены не трогает.
     mode: queued
     max: 5
@@ -110,20 +122,16 @@ automation:
             conditions:
               - condition: trigger
                 id: turned_on
-            sequence:
-              # Кнопка Hue или выбор сцены включают свет вместе со сценой: select заполнится сразу.
-              - wait_template: >
-                  {{ states('select.semyons_bedroom_scene')
-                     not in ['unknown', 'unavailable'] }}
-                timeout: "00:00:02"
+              # Сцена с кнопки Hue, из приложения, от кноба или автосвета доходит до HA
+              # раньше, чем "свет включён" (история 16-20.12: 23 из 23, на 30 мс - 1,1 с),
+              # поэтому не ждём: свет без сцены - это голое включение.
               - condition: state
                 entity_id: select.semyons_bedroom_scene
                 state: unknown
+            sequence:
               - action: hue.activate_scene
                 target:
                   entity_id: "{{ state_attr('sensor.semyons_bedroom_light_mode', 'scene_entity') }}"
-                data:
-                  transition: 1
 
   - alias: Switch - Semyon's Bedroom Bedside Lamp
     id: switch_semyons_bedroom_bedside_lamp

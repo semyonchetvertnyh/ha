@@ -5,9 +5,12 @@ blueprint:
     on\n  - Double press - maximum brightness and a cool color\n  - Hold - low brightness
     and a warm color\n  - Rotation - adjusts brightness up and down\n  - Press & rotate
     - adjusts color temperature up and down\n\nScene cycle (optional, Hue room): with
-    Scene cycle set, single press works like a Hue scene-cycle button - off: the
-    scene of the mode sensor (or the first one), on: the next scene in the list.
-    Hold then turns the lights off.\n\nHue dimming (optional): with the room's
+    Scene cycle set, single press works like a Hue scene-cycle button - one scene
+    recall per press (hue.activate_scene): the scene of the mode sensor (or the
+    first one) first, the next scene in the list on a press within the cycle
+    window, and from the start again after a longer pause. The position is kept
+    in an input_number, not read back from the bridge. Hold then turns the lights
+    off.\n\nHue dimming (optional): with the room's
     grouped_light id, rotation sends relative steps the bridge computes itself
     (rest_command.hue_dimming_delta), instead of absolute brightness from HA's
     lagging state.\n\nTriggers on the knob's Zigbee2MQTT device topic, so action,
@@ -35,25 +38,43 @@ blueprint:
       name: Scene cycle
       collapsed: true
       input:
-        scene_select:
-          name: Hue scene select
-          description: The room's active-scene select from the Hue integration. Empty - no scene cycle.
+        scene_cycle:
+          name: Scenes, in press order
+          description: Hue scenes of the room. Empty - no scene cycle.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: scene
+                  integration: hue
+        cycle_position:
+          name: Cycle position helper
+          description: >-
+            input_number (min -1) that remembers the last press. HA keeps the
+            position itself instead of reading it back from the bridge, which
+            answers once a second. Required for the scene cycle.
           default: ""
           selector:
             entity:
               filter:
-                - domain: select
-                  integration: hue
-        scene_cycle:
-          name: Scenes, in press order
-          description: Scene names exactly as in the Hue app.
-          default: []
+                - domain: input_number
+        cycle_window:
+          name: Cycle window
+          description: >-
+            A press within this time after the previous one goes to the next
+            scene; after a longer pause the cycle starts over. The Hue bridge
+            uses 3 s.
+          default: 3
           selector:
-            text:
-              multiple: true
+            number:
+              min: 1
+              max: 10
+              step: 0.5
+              unit_of_measurement: s
         mode_sensor:
           name: Mode sensor (optional)
-          description: Sensor with a `scene` attribute - the scene a press from off starts with.
+          description: Sensor with a `scene_entity` attribute - the scene the cycle starts with.
           default: ""
           selector:
             entity:
@@ -83,11 +104,12 @@ variables:
 
     '
   light_entity: '{{ light_entities | first | default(none) }}'
-  scene_select: !input scene_select
   scene_cycle: !input scene_cycle
+  cycle_position: !input cycle_position
+  cycle_window: !input cycle_window
   mode_sensor: !input mode_sensor
   grouped_light_id: !input grouped_light_id
-  cycling: '{{ scene_select != '''' and scene_cycle | count > 0 }}'
+  cycling: '{{ cycle_position != '''' and scene_cycle | count > 0 }}'
   any_on: '{{ light_entities | select(''is_state'', ''on'') | list | count > 0 }}'
   knob_action: '{{ trigger.payload_json.action | default('''') }}'
   rotation_speed: '{{ trigger.payload_json.action_rotation_angle_speed | default(0)
@@ -98,25 +120,36 @@ conditions:
 - '{{ knob_action in [''single'', ''double'', ''hold'', ''rotation''] }}'
 actions:
 - choose:
-  - alias: Single press with scene cycle - mode scene from off, next scene when on
+  - alias: Single press with scene cycle - one scene recall, position kept in HA
     conditions: '{{ knob_action == ''single'' and cycling }}'
     sequence:
     - variables:
-        current: '{{ states(scene_select) }}'
-        mode_scene: '{{ state_attr(mode_sensor, ''scene'') if mode_sensor else none }}'
-        next_scene: >
-          {% if not any_on %}
-            {{ mode_scene if mode_scene in scene_cycle else scene_cycle[0] }}
-          {% elif current in scene_cycle %}
-            {{ scene_cycle[(scene_cycle.index(current) + 1) % (scene_cycle | count)] }}
+        position: '{{ states(cycle_position) | int(-1) }}'
+        fresh: >
+          {{ states[cycle_position] is not none
+             and (now() - states[cycle_position].last_reported).total_seconds()
+                 < cycle_window | float(3) }}
+        mode_scene: '{{ state_attr(mode_sensor, ''scene_entity'') if mode_sensor else none }}'
+        next_position: >
+          {% if fresh %}
+            {{ (position + 1) % (scene_cycle | count) }}
+          {% elif mode_scene in scene_cycle %}
+            {{ scene_cycle.index(mode_scene) }}
+          {% elif mode_scene %}
+            -1
           {% else %}
-            {{ scene_cycle[0] }}
+            0
           {% endif %}
-    - action: select.select_option
+        next_scene: '{{ scene_cycle[next_position | int] if next_position | int >= 0 else mode_scene }}'
+    # Position first: the next press must see it even while the bridge call is in flight
+    - action: input_number.set_value
       target:
-        entity_id: '{{ scene_select }}'
+        entity_id: '{{ cycle_position }}'
       data:
-        option: '{{ next_scene | trim }}'
+        value: '{{ next_position | int }}'
+    - action: hue.activate_scene
+      target:
+        entity_id: '{{ next_scene }}'
   - alias: Single press - all off if any is on, otherwise all on
     conditions: '{{ knob_action == ''single'' }}'
     sequence:

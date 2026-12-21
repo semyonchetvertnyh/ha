@@ -44,9 +44,13 @@ automation:
         allowed_sensor: binary_sensor.lights_allowed
         # Ночью (спят все, кто дома) - вся гостиная: потолок там ночью заблокирован
         presence_entity: binary_sensor.kitchen_lights_occupancy
+        # Одна команда комнате Hue (стол + столешница). Лампы стола по отдельности
+        # в HA отключены, поэтому за зоной стола следим явно: выключили её из
+        # Дома - это ручное вмешательство
         light_target:
+          - light.kitchen
+        watch_extra:
           - light.kitchen_dining_table
-          - light.kitchen_countertop
         state_helper: input_select.kitchen_lights
         dark_sensor: binary_sensor.kitchen_bright
         self_automation: automation.lights_kitchen
@@ -161,6 +165,8 @@ automation:
         presence_entity: binary_sensor.semyons_bedroom_occupancy
         light_target:
           - light.semyons_bedroom
+        # Включаем сценой режима одной командой, а не "как было"
+        mode_sensor: sensor.semyons_bedroom_light_mode
         state_helper: input_select.semyons_bedroom_lights
         dark_sensor: binary_sensor.semyons_bedroom_bright
         block_entities:
@@ -251,9 +257,7 @@ automation:
     actions:
       - action: light.turn_on
         target:
-          entity_id:
-            - light.kitchen_dining_table
-            - light.kitchen_countertop
+          entity_id: light.kitchen
       - action: input_select.select_option
         target:
           entity_id: input_select.kitchen_lights
@@ -277,9 +281,7 @@ automation:
           option: idle
       - action: light.turn_off
         target:
-          entity_id:
-            - light.kitchen_dining_table
-            - light.kitchen_countertop
+          entity_id: light.kitchen
 
   - alias: Lights - Laundry
     id: lights_laundry

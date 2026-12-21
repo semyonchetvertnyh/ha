@@ -71,6 +71,31 @@ blueprint:
               domain: light
               multiple: true
 
+        mode_sensor:
+          name: Датчик режима (необязательно)
+          description: >
+            Сенсор с атрибутом `scene_entity` - сцена Hue, которой зона должна
+            загораться сейчас. Если он задан и в зоне ничего не горит, свет
+            включается одним вызовом сцены (`hue.activate_scene`), а не
+            `light.turn_on`: лампы стартуют вместе и сразу правильным светом.
+            Если что-то уже горит, сцену не трогаем - человек мог выбрать её сам.
+          default: []
+          selector:
+            entity:
+              domain: sensor
+
+        watch_extra:
+          name: Следить также за
+          description: >
+            Лампы и зоны внутри целей, которых HA не видит среди их детей
+            (например зона Hue внутри комнаты, когда отдельные лампы отключены
+            в реестре). Их выключение тоже считается ручным вмешательством.
+          default: []
+          selector:
+            entity:
+              domain: light
+              multiple: true
+
         state_helper:
           name: Состояние зоны
           description: >
@@ -302,6 +327,7 @@ mode: queued
 max: 10
 
 variables:
+  mode_sensor: !input mode_sensor
   blockers: !input block_entities
   witness_list: !input witnesses
   dark_enabled: !input dark_trigger
@@ -311,6 +337,7 @@ variables:
 
 trigger_variables:
   targets: !input light_target
+  extra: !input watch_extra
   helper: !input state_helper
 
 triggers:
@@ -355,8 +382,9 @@ triggers:
     id: light_went_off
     for: "00:00:05"
     value_template: >
-      {% set ns = namespace(watch = targets | list) %}
-      {% for e in targets %}
+      {% set roots = (targets | list) + (extra | list) %}
+      {% set ns = namespace(watch = roots) %}
+      {% for e in roots %}
         {% set raw = state_attr(e, 'entity_id') %}
         {% if raw is iterable and raw is not string %}
           {% for k in raw %}
@@ -418,9 +446,26 @@ actions:
                  | select('is_state', ['on', 'playing', 'paused'])
                  | list | count == 0 }}
         sequence:
-          - action: light.turn_on
-            target:
-              entity_id: !input light_target
+          - variables:
+              mode_scene: >
+                {{ state_attr(mode_sensor, 'scene_entity')
+                   if mode_sensor is string else none }}
+          - if:
+              - alias: Есть сцена режима, и в зоне ничего не горит
+                condition: template
+                value_template: >
+                  {{ mode_scene is string
+                     and states[mode_scene] is not none
+                     and not is_state(mode_scene, 'unavailable')
+                     and targets | select('is_state', 'on') | list | count == 0 }}
+            then:
+              - action: hue.activate_scene
+                target:
+                  entity_id: "{{ mode_scene }}"
+            else:
+              - action: light.turn_on
+                target:
+                  entity_id: !input light_target
           - action: input_select.select_option
             target:
               entity_id: !input state_helper
@@ -467,7 +512,7 @@ actions:
               {% set win = (w.hours | default(0)) * 3600
                          + (w.minutes | default(0)) * 60
                          + (w.seconds | default(0)) %}
-              {% set roots = (targets | list) + (dark_sources | list) %}
+              {% set roots = (targets | list) + (extra | list) + (dark_sources | list) %}
               {% set ns = namespace(watch = roots, human = false) %}
               {% for e in roots %}
                 {% set raw = state_attr(e, 'entity_id') %}
@@ -502,9 +547,26 @@ actions:
               {% endfor %}
               {{ not ns.human }}
         sequence:
-          - action: light.turn_on
-            target:
-              entity_id: !input light_target
+          - variables:
+              mode_scene: >
+                {{ state_attr(mode_sensor, 'scene_entity')
+                   if mode_sensor is string else none }}
+          - if:
+              - alias: Есть сцена режима, и в зоне ничего не горит
+                condition: template
+                value_template: >
+                  {{ mode_scene is string
+                     and states[mode_scene] is not none
+                     and not is_state(mode_scene, 'unavailable')
+                     and targets | select('is_state', 'on') | list | count == 0 }}
+            then:
+              - action: hue.activate_scene
+                target:
+                  entity_id: "{{ mode_scene }}"
+            else:
+              - action: light.turn_on
+                target:
+                  entity_id: !input light_target
           - action: input_select.select_option
             target:
               entity_id: !input state_helper
