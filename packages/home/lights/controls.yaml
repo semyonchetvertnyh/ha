@@ -104,7 +104,8 @@ automation:
 
   # --- Гостиная и кухня ---
 
-  # Четыре клавиши: 1 - обеденная зона, 2 - потолок кухни, 3 - зона ТВ, 4 - спот.
+  # Четыре клавиши: 1 - обеденная зона, 2 - кухня (комната Hue: стол и столешница,
+  # без потолочного Downlight), 3 - зона ТВ, 4 - Spotlight и TV Glow вместе.
   # 21.12.2026 убраны выключенные триггеры и ветка с погодой для панели Aqara.
   - id: '1759854006174'
     alias: Switch - Living Room
@@ -148,7 +149,7 @@ automation:
             sequence:
               - action: light.toggle
                 target:
-                  entity_id: light.kitchen_ceiling
+                  entity_id: light.kitchen
           - alias: If button 3 was pressed
             conditions:
               - condition: trigger
@@ -162,10 +163,27 @@ automation:
               - condition: trigger
                 id: single_button_4
             sequence:
-              - action: light.toggle
-                target:
-                  entity_id:
-                    - light.living_room_spotlight
+              # Пара переключается вместе: обе выключены - включить обе,
+              # горит хотя бы одна - выключить обе (light.toggle по списку
+              # переключал бы каждую отдельно и мог их рассинхронить).
+              - if:
+                  - condition: state
+                    entity_id:
+                      - light.living_room_spotlight
+                      - light.living_room_tv_glow
+                    state: "off"
+                then:
+                  - action: light.turn_on
+                    target:
+                      entity_id:
+                        - light.living_room_spotlight
+                        - light.living_room_tv_glow
+                else:
+                  - action: light.turn_off
+                    target:
+                      entity_id:
+                        - light.living_room_spotlight
+                        - light.living_room_tv_glow
     mode: parallel
     max: 10
 
