@@ -821,8 +821,9 @@
 - id: '1767120628276'
   alias: 'Heating: Geofencing-based'
   description: 'Heating - Geofencing (Proximity + Zone). Уставки - температура у кровати
-    (обёртки со сдвигом, 18.12): гостиная 21 (вкл ниже 21), Семён 22 (вкл ниже 21),
-    Ира 20 (вкл ниже 19, вентилятор 33%; 21.12 - ночью при 21 было душно).'
+    (обёртки со сдвигом, 18.12): гостиная 21 (вкл ниже 21), Семён 21 (вкл ниже 20;
+    22 жарко, 21.12), Ира 20 (вкл ниже 19, вентилятор 33%; 21.12 - ночью при 21 было
+    душно).'
   triggers:
   - trigger: numeric_state
     entity_id: sensor.home_nearest_distance
@@ -927,14 +928,14 @@
         - arrived
       - condition: numeric_state
         entity_id: sensor.semyons_bedroom_temperature
-        below: 21
+        below: 20
       sequence:
       - action: climate.set_temperature
         target:
           entity_id: climate.semyons_bedroom_ac
         data:
           hvac_mode: heat
-          temperature: 22
+          temperature: 21
       - action: climate.turn_on
         metadata: {}
         target:
