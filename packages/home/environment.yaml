@@ -35,7 +35,8 @@ template:
       - name: Climates On
         unique_id: climates_on
         state: >
-          {% set exclusions = [] %}
+          {# HomeKit-обёртка дублирует climate.semyons_bedroom_ac #}
+          {% set exclusions = ['climate.homekit_semyons_bedroom_ac'] %}
           {{ states.climate
             | rejectattr('entity_id', 'in', exclusions)
             | rejectattr('entity_id', 'is_hidden_entity')
