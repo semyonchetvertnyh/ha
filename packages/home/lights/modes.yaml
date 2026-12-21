@@ -1,0 +1,256 @@
+# packages/home/lights/modes.yaml
+#
+# Каким свет должен быть сейчас: режим -> сцена Hue (спальня Семёна, пилот с 16.12.2026)
+# и ночной режим Adaptive Lighting для зон, которые ещё на нём.
+# Схема: Notion "Свет Hue: плавность как у нативного".
+# HA решает, КАКАЯ сцена и КОГДА; саму сцену и плавный переход делает мост Hue.
+#
+# Режимы (солнце, сон и два явных часа вечера):
+#   morning - утро: с 06:00 (или после сна) до солнечного полудня  -> Arise
+#   day     - после полудня, пока солнце над горизонтом             -> Shine
+#   evening - после заката, до 20:00                                -> Storybook
+#   late_evening - после заката, с 20:00                            -> Unwind
+#   bedtime - после заката, с 22:00 и до 06:00, пока Семён не спит   -> Sleepy
+#   night   - Семён спит                                            -> Night-time
+# Летом закат бывает после 20:00 - тогда Storybook пропускается, сразу Unwind.
+#
+# Ручной выбор: select сцены Hue показывает, что реально горит. Если там не сцена
+# прошлого режима (кнопка, приложение Hue, покрутили яркость) - свет не трогаем
+# до следующей смены режима.
+#
+# Кнопки и кнобы - в controls.yaml, автосвет по присутствию - в autolight.yaml.
+
+template:
+  - triggers:
+      - trigger: state
+        entity_id: sun.sun
+        to: ~
+      - trigger: state
+        entity_id: sun.sun
+        attribute: rising
+      - trigger: state
+        entity_id: binary_sensor.semyon_asleep
+      - trigger: time
+        at:
+          - "06:00:00"
+          - "20:00:00"
+          - "22:00:00"
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    variables:
+      scenes:
+        morning: Arise
+        day: Shine
+        evening: Storybook
+        late_evening: Unwind
+        bedtime: Sleepy
+        night: Night-time
+      mode: >
+        {% set h = now().hour %}
+        {% if is_state('binary_sensor.semyon_asleep', 'on') %}
+          night
+        {% elif is_state('sun.sun', 'below_horizon') and (h >= 12 or h < 6) %}
+          {{ 'bedtime' if h >= 22 or h < 6 else 'late_evening' if h >= 20 else 'evening' }}
+        {% elif h < 12 or state_attr('sun.sun', 'rising') %}
+          morning
+        {% else %}
+          day
+        {% endif %}
+    sensor:
+      - name: Semyon's Bedroom Light Mode
+        unique_id: semyons_bedroom_light_mode
+        icon: mdi:theme-light-dark
+        state: "{{ mode | trim }}"
+        attributes:
+          scene: "{{ scenes[mode | trim] }}"
+          scene_entity: >
+            scene.semyons_bedroom_{{ scenes[mode | trim] | lower | replace('-', '_') }}
+
+automation:
+  - alias: Scenes - Semyon's Bedroom
+    id: scenes_semyons_bedroom
+    description: >-
+      Ведёт свет в спальне Семёна сценами Hue по режиму (sensor.semyons_bedroom_light_mode).
+      Смена режима при горящем нетронутом свете - плавный переход за 30 мин.
+      Включили свет без сцены (Дом, Siri, Джарвис, тумблер в приложении Hue) - сразу
+      сцена режима. Автосвет и кноб вызывают сцену сами, сюда не попадают.
+      Кнопки Hue и ручной выбор сцены не трогает.
+    mode: queued
+    max: 5
+    triggers:
+      - trigger: state
+        entity_id: sensor.semyons_bedroom_light_mode
+        not_from: ["unavailable", "unknown"]
+        not_to: ["unavailable", "unknown"]
+        id: mode
+      - trigger: state
+        entity_id: light.semyons_bedroom
+        from: "off"
+        to: "on"
+        id: turned_on
+    actions:
+      - choose:
+          - alias: Режим сменился, свет горит и его не трогали - перейти на сцену режима
+            conditions:
+              - condition: trigger
+                id: mode
+              - condition: state
+                entity_id: light.semyons_bedroom
+                state: "on"
+              - alias: Горит сцена прошлого режима
+                condition: template
+                value_template: >
+                  {{ states('select.semyons_bedroom_scene')
+                     == trigger.from_state.attributes.scene }}
+            sequence:
+              - action: hue.activate_scene
+                target:
+                  entity_id: "{{ state_attr('sensor.semyons_bedroom_light_mode', 'scene_entity') }}"
+                data:
+                  transition: 1800
+          - alias: Включили без сцены - поставить сцену режима
+            conditions:
+              - condition: trigger
+                id: turned_on
+              # Сцена с кнопки Hue, из приложения, от кноба или автосвета доходит до HA
+              # раньше, чем "свет включён" (история 16-20.12: 23 из 23, на 30 мс - 1,1 с),
+              # поэтому не ждём: свет без сцены - это голое включение.
+              - condition: state
+                entity_id: select.semyons_bedroom_scene
+                state: unknown
+            sequence:
+              - action: hue.activate_scene
+                target:
+                  entity_id: "{{ state_attr('sensor.semyons_bedroom_light_mode', 'scene_entity') }}"
+
+  # Ночной режим AL по зонам - зеркалит датчики сна (packages/sleep.yaml):
+  #   Home (общие зоны) и Bathroom - пока спят все, кто дома (residents_asleep);
+  #   Iryna's Bedroom - пока спит Ира (iryna_asleep).
+  # Ванная: Bathroom-экземпляр ярче остальных (min_brightness 50%, закат +2 ч) для вечернего купания Каи;
+  #   30.10 "пока спит хоть кто-то" делало ванную тёмной в 20:30, поэтому тоже по residents_asleep.
+  # Заменяет старую UI-автоматизацию "Adaptive Lighting Sleep Mode" (по night/morning).
+  # Перенесено из packages/sleep.yaml 21.12.2026 без изменений.
+  - alias: Adaptive Lighting - Sleep Mode
+    id: adaptive_lighting_sleep_mode
+    mode: queued
+    triggers:
+      # not_from: перезагрузка шаблонов даёт on -> unavailable -> off -> on за доли секунды
+      #   (30.10 23:15, 31.10 07:27), и Sleep Mode мигал выкл/вкл.
+      - trigger: state
+        entity_id: binary_sensor.residents_asleep
+        to: ["on", "off"]
+        not_from: ["unavailable", "unknown"]
+        id: residents
+      - trigger: state
+        entity_id: binary_sensor.iryna_asleep
+        to: ["on", "off"]
+        not_from: ["unavailable", "unknown"]
+        id: iryna
+      # Рестарт HA: датчики сна приходят из unavailable (это not_from отсекает), а их
+      # recheck может поменять значение до того, как переход станет виден. Через 30 с
+      # после старта просто приводим Sleep Mode к текущим датчикам.
+      - trigger: homeassistant
+        event: start
+        id: start
+    actions:
+      - if:
+          - condition: trigger
+            id: start
+        then:
+          - delay: "00:00:30"
+          - if:
+              - condition: state
+                entity_id: binary_sensor.residents_asleep
+                state: "on"
+            then:
+              - action: switch.turn_on
+                target:
+                  entity_id:
+                    - switch.adaptive_lighting_sleep_mode
+                    - switch.adaptive_lighting_bathroom_sleep_mode
+          - if:
+              - condition: state
+                entity_id: binary_sensor.residents_asleep
+                state: "off"
+            then:
+              - action: switch.turn_off
+                target:
+                  entity_id:
+                    - switch.adaptive_lighting_sleep_mode
+                    - switch.adaptive_lighting_bathroom_sleep_mode
+          - if:
+              - condition: state
+                entity_id: binary_sensor.iryna_asleep
+                state: "on"
+            then:
+              - action: switch.turn_on
+                target:
+                  entity_id: switch.adaptive_lighting_iryna_s_bedroom_sleep_mode
+          - if:
+              - condition: state
+                entity_id: binary_sensor.iryna_asleep
+                state: "off"
+            then:
+              - action: switch.turn_off
+                target:
+                  entity_id: switch.adaptive_lighting_iryna_s_bedroom_sleep_mode
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: residents
+              - condition: state
+                entity_id: binary_sensor.residents_asleep
+                state: "on"
+            sequence:
+              # кто-то в ванной - не менять свет у него на глазах: сохранить и вернуть
+              - if:
+                  - condition: state
+                    entity_id: binary_sensor.bathroom_occupancy
+                    state: "on"
+                then:
+                  - action: scene.create
+                    data:
+                      scene_id: bathroom_downlights_before
+                      snapshot_entities:
+                        - light.bathroom
+              - action: switch.turn_on
+                target:
+                  entity_id:
+                    - switch.adaptive_lighting_sleep_mode
+                    - switch.adaptive_lighting_bathroom_sleep_mode
+              - if:
+                  - condition: state
+                    entity_id: binary_sensor.bathroom_occupancy
+                    state: "on"
+                then:
+                  - action: scene.turn_on
+                    target:
+                      entity_id: scene.bathroom_downlights_before
+          - conditions:
+              - condition: trigger
+                id: residents
+            sequence:
+              - action: switch.turn_off
+                target:
+                  entity_id:
+                    - switch.adaptive_lighting_sleep_mode
+                    - switch.adaptive_lighting_bathroom_sleep_mode
+          - conditions:
+              - condition: trigger
+                id: iryna
+              - condition: state
+                entity_id: binary_sensor.iryna_asleep
+                state: "on"
+            sequence:
+              - action: switch.turn_on
+                target:
+                  entity_id: switch.adaptive_lighting_iryna_s_bedroom_sleep_mode
+          - conditions:
+              - condition: trigger
+                id: iryna
+            sequence:
+              - action: switch.turn_off
+                target:
+                  entity_id: switch.adaptive_lighting_iryna_s_bedroom_sleep_mode

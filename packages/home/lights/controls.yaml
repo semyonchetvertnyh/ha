@@ -1,0 +1,303 @@
+# packages/home/lights/controls.yaml
+#
+# Кнопки, выключатели и кнобы, которые идут через Home Assistant.
+# Кнопки и диммеры Hue живут на мосту Hue, здесь их нет.
+# Автоматизации перенесены из automations.yaml 21.12.2026 с теми же id,
+# поэтому сущности, история, категории и лейблы остались прежними.
+# Правятся только здесь (редактор в интерфейсе их больше не меняет).
+
+input_number:
+  # Позиция в цикле сцен кноба: HA помнит её сам и не читает с моста,
+  # который отвечает раз в секунду. -1 - горит сцена режима не из цикла.
+  semyons_bedroom_knob_scene_position:
+    name: "Semyon’s Bedroom Knob Scene Position"
+    icon: mdi:numeric
+    min: -1
+    max: 20
+    step: 1
+    mode: box
+
+automation:
+  # --- Спальня Семёна ---
+
+  - id: '1764069127198'
+    alias: Knob - Semyon’s Bedroom
+    description: Нажатие - цикл сцен Hue как у кнопок Hue (первое нажатие - сцена режима,
+      следующее в течение 3 с - следующая сцена, после паузы цикл начинается заново),
+      удержание - выключить, вращение - яркость, нажать и крутить - температура.
+    use_blueprint:
+      path: semyonchetvertnyh/light_aqara_knob.yaml
+      input:
+        knob_topic: zigbee2mqtt/Semyon’s Bedroom Knob
+        target_light:
+          entity_id: light.semyons_bedroom
+        scene_cycle:
+          - scene.semyons_bedroom_night_time
+          - scene.semyons_bedroom_sleepy
+          - scene.semyons_bedroom_unwind
+          - scene.semyons_bedroom_storybook
+          - scene.semyons_bedroom_shine
+          - scene.semyons_bedroom_arise
+        cycle_position: input_number.semyons_bedroom_knob_scene_position
+        mode_sensor: sensor.semyons_bedroom_light_mode
+
+  - alias: Switch - Semyon's Bedroom Bedside Lamp
+    id: switch_semyons_bedroom_bedside_lamp
+    description: >-
+      Кнопка Dot на прикроватной лампе (в Hue у неё действие отключено).
+      Нажатие: из выключенного - сцена режима, дальше цикл как у кноба
+      (Night-time, Sleepy, Unwind, Storybook, Shine, Arise). Удержание - выключить.
+      Кнопка Hue остаётся в Hue (выключает свет).
+    mode: queued
+    max: 5
+    max_exceeded: silent
+    triggers:
+      - trigger: state
+        entity_id: event.semyons_bedroom_bedside_lamp_button_1
+        not_from: unavailable
+        not_to: unavailable
+    variables:
+      press: "{{ trigger.to_state.attributes.event_type }}"
+      scene_cycle: [Night-time, Sleepy, Unwind, Storybook, Shine, Arise]
+    conditions:
+      - "{{ press in ['short_release', 'long_press'] }}"
+    actions:
+      - choose:
+          - alias: Удержание - выключить
+            conditions: "{{ press == 'long_press' }}"
+            sequence:
+              - action: light.turn_off
+                target:
+                  entity_id: light.semyons_bedroom
+        default:
+          - variables:
+              current: "{{ states('select.semyons_bedroom_scene') }}"
+              mode_scene: "{{ state_attr('sensor.semyons_bedroom_light_mode', 'scene') }}"
+              next_scene: >
+                {% if is_state('light.semyons_bedroom', 'off') %}
+                  {{ mode_scene if mode_scene in scene_cycle else scene_cycle[0] }}
+                {% elif current in scene_cycle %}
+                  {{ scene_cycle[(scene_cycle.index(current) + 1) % (scene_cycle | count)] }}
+                {% else %}
+                  {{ scene_cycle[0] }}
+                {% endif %}
+          - action: select.select_option
+            target:
+              entity_id: select.semyons_bedroom_scene
+            data:
+              option: "{{ next_scene | trim }}"
+
+  # --- Спальня Иры ---
+
+  - id: '1769746691823'
+    alias: Knob - Iryna’s Bedroom
+    description: ''
+    use_blueprint:
+      path: semyonchetvertnyh/light_aqara_knob.yaml
+      input:
+        knob_topic: zigbee2mqtt/Iryna’s Bedroom Knob
+        target_light:
+          entity_id:
+            - light.irynas_bedroom_ceiling
+            - light.irynas_bedroom_speakers_glow
+            - light.irynas_bedside_lamp
+
+  # --- Гостиная и кухня ---
+
+  # Четыре клавиши: 1 - обеденная зона, 2 - потолок кухни, 3 - зона ТВ, 4 - спот.
+  # 21.12.2026 убраны выключенные триггеры и ветка с погодой для панели Aqara.
+  - id: '1759854006174'
+    alias: Switch - Living Room
+    description: ''
+    triggers:
+      - trigger: mqtt
+        options:
+          topic: zigbee2mqtt/Living Room Switch/action
+          payload: single_button_1
+        id: single_button_1
+      - trigger: mqtt
+        options:
+          topic: zigbee2mqtt/Living Room Switch/action
+          payload: single_button_2
+        id: single_button_2
+      - trigger: mqtt
+        options:
+          topic: zigbee2mqtt/Living Room Switch/action
+          payload: single_button_3
+        id: single_button_3
+      - trigger: mqtt
+        options:
+          topic: zigbee2mqtt/Living Room Switch/action
+          payload: single_button_4
+        id: single_button_4
+    conditions: []
+    actions:
+      - choose:
+          - alias: If button 1 was pressed
+            conditions:
+              - condition: trigger
+                id: single_button_1
+            sequence:
+              - action: light.toggle
+                target:
+                  entity_id: light.living_room_dining_area
+          - alias: If button 2 was pressed
+            conditions:
+              - condition: trigger
+                id: single_button_2
+            sequence:
+              - action: light.toggle
+                target:
+                  entity_id: light.kitchen_ceiling
+          - alias: If button 3 was pressed
+            conditions:
+              - condition: trigger
+                id: single_button_3
+            sequence:
+              - action: light.toggle
+                target:
+                  entity_id: light.living_room_tv_area
+          - alias: If button 4 was pressed
+            conditions:
+              - condition: trigger
+                id: single_button_4
+            sequence:
+              - action: light.toggle
+                target:
+                  entity_id:
+                    - light.living_room_spotlight
+    mode: parallel
+    max: 10
+
+  # Одно нажатие - свет у пеленального столика, двойное - кондиционер гостиной.
+  - id: '1788003097860'
+    alias: Button - Changing Table
+    description: ''
+    triggers:
+      - trigger: event.received
+        target:
+          entity_id: event.changing_table_button_action
+        options:
+          event_type:
+            - single
+        id: single
+      - trigger: event.received
+        target:
+          entity_id: event.changing_table_button_action
+        options:
+          event_type:
+            - double
+        id: double
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: single
+            sequence:
+              - action: light.toggle
+                target:
+                  entity_id: light.living_room_changing_table
+          - conditions:
+              - condition: trigger
+                id: double
+            sequence:
+              - action: climate.toggle
+                target:
+                  entity_id: climate.living_room_ac
+    mode: single
+
+  # --- Ванная ---
+
+  # Выключатель в коридоре: левая клавиша - свет ванной, двойное - 80%.
+  - id: '1759759807213'
+    alias: Switch - Bathroom
+    description: ''
+    triggers:
+      - trigger: state
+        entity_id:
+          - event.hallway_switch_action
+        not_from: unavailable
+    conditions: []
+    actions:
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ trigger.to_state.attributes.event_type == 'single_left' }}"
+            sequence:
+              - action: light.toggle
+                target:
+                  entity_id: light.bathroom
+                data: {}
+          - conditions:
+              - condition: template
+                value_template: "{{ trigger.to_state.attributes.event_type == 'double_left' }}"
+            sequence:
+              - action: light.turn_on
+                target:
+                  entity_id: light.bathroom
+                data:
+                  brightness_pct: 80
+                  transition: 2
+    mode: restart
+
+  # --- Прихожая ---
+
+  # Двойное нажатие левой клавиши - "ухожу": отпереть дверь, сцена Leave Home,
+  # через 30 с погасить прихожую.
+  - id: '1761750561648'
+    alias: Switch - Entryway
+    description: ''
+    triggers:
+      - trigger: state
+        entity_id:
+          - event.entryway_switch_action
+        not_from: unavailable
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.to_state.attributes.event_type == 'double_left' }}"
+    actions:
+      - parallel:
+          - action: lock.unlock
+            metadata: {}
+            data: {}
+            target:
+              entity_id: lock.entryway
+          - action: scene.turn_on
+            metadata: {}
+            data: {}
+            target:
+              entity_id: scene.leave_home
+      - delay:
+          hours: 0
+          minutes: 0
+          seconds: 30
+          milliseconds: 0
+      - action: light.turn_off
+        metadata: {}
+        data: {}
+        target:
+          entity_id: light.entryway
+    mode: single
+    max_exceeded: silent
+
+  # --- Балкон ---
+
+  - id: '1770825125062'
+    alias: Switch - Balcony
+    description: ''
+    triggers:
+      - trigger: state
+        entity_id:
+          - event.balcony_switch_action
+        not_from: unavailable
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.to_state.attributes.event_type == 'single' }}"
+    actions:
+      - action: light.toggle
+        target:
+          entity_id:
+            - light.balcony
+            - light.balcony_floor_lamp
+        data: {}
+    mode: restart

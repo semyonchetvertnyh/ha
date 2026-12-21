@@ -1,0 +1,174 @@
+# packages/home/lights/sensors.yaml
+#
+# Датчики, на которые смотрит автосвет (autolight.yaml): можно ли включать свет,
+# светло ли в комнате, есть ли кто-то в зоне.
+# Собрано 21.12.2026 из allowance.yaml, illuminance.yaml, occupancy.yaml и presence.yaml
+# без изменения логики.
+
+# --- Присутствие: группы датчиков по комнатам ---
+
+binary_sensor:
+  - platform: group
+    name: "Kitchen Occupancy"
+    unique_id: kitchen_occupancy
+    device_class: occupancy
+    entities:
+      - binary_sensor.kitchen_countertop_occupancy
+      - binary_sensor.kitchen_dining_table_occupancy
+
+  - platform: group
+    name: "Living Room Occupancy"
+    unique_id: living_room_occupancy
+    device_class: occupancy
+    entities:
+      - binary_sensor.living_room_dining_area_occupancy
+      - binary_sensor.living_room_tv_area_occupancy
+
+  - platform: group
+    name: "Bathroom Occupancy"
+    unique_id: bathroom_occupancy
+    device_class: occupancy
+    entities:
+      - binary_sensor.bathroom_sink_occupancy
+      - binary_sensor.bathroom_shower_occupancy
+
+# --- Освещённость: среднее по ванной ---
+
+sensor:
+  - platform: min_max
+    name: "Bathroom Illuminance"
+    unique_id: bathroom_illuminance
+    type: mean
+    entity_ids:
+      - sensor.bathroom_sink_illuminance
+      - sensor.bathroom_shower_illuminance
+    round_digits: 0
+
+homeassistant:
+  customize:
+    sensor.bathroom_illuminance:
+      icon: mdi:brightness-5
+
+template:
+  # --- Присутствие: вход в квартиру ---
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.entryway_door
+        from: "off"
+        to: "on"
+    conditions:
+      # Внутри квартиры полминуты никто не двигался → дверь открывают снаружи.
+      # Это и отличает вход от выхода.
+      - condition: state
+        entity_id: binary_sensor.kitchen_camera_motion_sensor
+        state: "off"
+        for: "00:00:30"
+    binary_sensor:
+      - name: "Entryway Presence"
+        unique_id: entryway_presence
+        device_class: occupancy
+        state: "true"
+        auto_off: "00:03:00"
+
+  - binary_sensor:
+
+      # --- Можно ли включать свет ---
+
+      - name: "Lights Allowed"
+        unique_id: lights_allowed
+        state: >
+          {{ (states('zone.home') | int(0) > 0
+              or (now() - states.zone.home.last_changed).total_seconds() < 600) }}
+        # «кто-то дома, либо ушли меньше десяти минут назад»: защита от кратковременного дрожания GPS.
+        # and not is_state('vacuum.bob','cleaning') }}
+
+      # --- Присутствие ---
+
+      - name: "Laundry Presence"
+        unique_id: laundry_presence
+        device_class: occupancy
+        state: "{{ is_state('binary_sensor.laundry_door', 'on') }}"
+        delay_off: "00:04:00"
+
+      # Присутствие для автосвета кухни (Lights - Kitchen). Днём = Kitchen Occupancy.
+      # Ночью (спят все, кто дома) кухня отвечает за всю гостиную: потолок гостиной
+      # ночью заблокирован, и при выходе в гостиную загорается только кухня.
+      # Сам kitchen_occupancy не трогаем - он выведен в HomeKit.
+      - name: Kitchen Lights Occupancy
+        unique_id: kitchen_lights_occupancy
+        device_class: occupancy
+        state: >
+          {{ is_state('binary_sensor.kitchen_occupancy', 'on')
+             or (is_state('binary_sensor.residents_asleep', 'on')
+                 and is_state('binary_sensor.living_room_occupancy', 'on')) }}
+
+      # --- Светло ли ---
+
+      - name: "Outdoor Bright"
+        unique_id: outdoor_bright
+        device_class: light
+        state: "{{ state_attr('sun.sun', 'elevation')|float(-90) >= -2 }}"
+        attributes:
+          sun_elevation: "{{ state_attr('sun.sun', 'elevation')|float(-90) ~ ' °' }}"
+          sun_elevation_threshold: "-2 °"
+
+      # Гистерезис по освещённости:
+      #  - если уже светло, считаем комнату светлой, пока lux не упадёт до 20 lx;
+      #  - если темно — считаем светлой только после превышения 50 lx.
+      # 
+      # Переход в светлое состояние подтверждается 2 минуты, в тёмное — 5 минут,
+      # чтобы избежать переключений из-за кратковременных изменений освещения.
+
+      - name: "Kitchen Bright"
+        unique_id: kitchen_bright
+        device_class: light
+        state: >
+          {% set lux = states('sensor.kitchen_illuminance') | float(0) %}
+          {% if this.state == 'on' %}
+            {{ lux > 20 }}
+          {% else %}
+            {{ lux > 50 }}
+          {% endif %}
+        delay_on: "00:02:00"
+        # кухня: в тёмное за 2 мин, а не 5 - иначе на приходе ещё "светло" (30.11.2026)
+        delay_off: "00:02:00"
+
+      - name: "Living Room Bright"
+        unique_id: living_room_bright
+        device_class: light
+        state: >
+          {# Гостиная: датчик стоит ближе к окну, чем зона дивана/стола, - пороги выше (02.11.2026) #}
+          {% set lux = states('sensor.living_room_illuminance') | float(0) %}
+          {% if this.state == 'on' %}
+            {{ lux > 100 }}
+          {% else %}
+            {{ lux > 150 }}
+          {% endif %}
+        delay_on: "00:02:00"
+        delay_off: "00:05:00"
+
+      - name: "Iryna’s Bedroom Bright"
+        unique_id: irynas_bedroom_bright
+        device_class: light
+        state: >
+          {% set lux = states('sensor.irynas_bedroom_illuminance') | float(0) %}
+          {% if this.state == 'on' %}
+            {{ lux > 20 }}
+          {% else %}
+            {{ lux > 50 }}
+          {% endif %}
+        delay_on: "00:02:00"
+        delay_off: "00:05:00"
+
+      - name: "Semyon’s Bedroom Bright"
+        unique_id: semyons_bedroom_bright
+        device_class: light
+        state: >
+          {% set lux = states('sensor.semyons_bedroom_illuminance') | float(0) %}
+          {% if this.state == 'on' %}
+            {{ lux > 20 }}
+          {% else %}
+            {{ lux > 50 }}
+          {% endif %}
+        delay_on: "00:02:00"
+        delay_off: "00:05:00"
