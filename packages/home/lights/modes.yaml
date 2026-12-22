@@ -14,9 +14,14 @@
 #   night   - Семён спит                                            -> Night-time
 # Летом закат бывает после 20:00 - тогда Storybook пропускается, сразу Unwind.
 #
-# Ручной выбор: select сцены Hue показывает, что реально горит. Если там не сцена
-# прошлого режима (кнопка, приложение Hue, покрутили яркость) - свет не трогаем
-# до следующей смены режима.
+# Сцена Auto (с 22.12.2026): обычная сцена Hue в комнате, в которой HA держит копию
+# сцены режима. Автосвет, кноб и кнопка Dot включают именно её. Пока комната
+# выключена, тот же вид записан в сами лампы, поэтому включение без сцены
+# (Дом, Siri, Джарвис) сразу правильное. Вызовы моста - hue_bridge.yaml.
+#
+# Ручной выбор: select сцены Hue показывает, что реально горит. Если там не Auto
+# (другая сцена с кнопки или из приложения, ручной цвет) - свет не трогаем, пока
+# его не выключат. Яркость, убавленная при горящей Auto, смену режима не переживает.
 #
 # Кнопки и кнобы - в controls.yaml, автосвет по присутствию - в autolight.yaml.
 
@@ -47,6 +52,14 @@ template:
         late_evening: Unwind
         bedtime: Sleepy
         night: Night-time
+      # id сцен на мосту Hue (unique_id сущностей scene.semyons_bedroom_*)
+      scene_ids:
+        Arise: efde1ff7-b512-4af4-b89a-72e520eab256
+        Shine: f7f57c7f-2f15-4552-a6a7-77db556797ef
+        Storybook: 0b699818-1a2e-41d6-bbd2-69cfcff027f0
+        Unwind: e933c94a-9169-40ea-9f86-6454443746aa
+        Sleepy: 1a92c023-2c83-4331-9830-a54729b3dc92
+        Night-time: e10632e9-3346-4e86-9af7-1beb407ad352
       mode: >
         {% set h = now().hour %}
         {% if is_state('binary_sensor.semyon_asleep', 'on') %}
@@ -65,65 +78,27 @@ template:
         state: "{{ mode | trim }}"
         attributes:
           scene: "{{ scenes[mode | trim] }}"
-          scene_entity: >
-            scene.semyons_bedroom_{{ scenes[mode | trim] | lower | replace('-', '_') }}
+          scene_id: "{{ scene_ids[scenes[mode | trim]] }}"
+          # Включают всегда Auto: HA держит в ней копию сцены режима
+          scene_entity: scene.semyons_bedroom_auto
 
 automation:
   - alias: Scenes - Semyon's Bedroom
     id: scenes_semyons_bedroom
     description: >-
-      Ведёт свет в спальне Семёна сценами Hue по режиму (sensor.semyons_bedroom_light_mode).
-      Смена режима при горящем нетронутом свете - плавный переход за 30 мин.
-      Включили свет без сцены (Дом, Siri, Джарвис, тумблер в приложении Hue) - сразу
-      сцена режима. Автосвет и кноб вызывают сцену сами, сюда не попадают.
+      Держит сцену Auto в спальне Семёна равной сцене режима
+      (sensor.semyons_bedroom_light_mode). Смена режима при горящей Auto -
+      плавный переход за 30 мин. Пока свет выключен, вид режима записан в сами
+      лампы, поэтому любое включение (Дом, Siri, Джарвис) сразу даёт нужный свет.
       Кнопки Hue и ручной выбор сцены не трогает.
-    mode: queued
-    max: 5
-    triggers:
-      - trigger: state
-        entity_id: sensor.semyons_bedroom_light_mode
-        not_from: ["unavailable", "unknown"]
-        not_to: ["unavailable", "unknown"]
-        id: mode
-      - trigger: state
-        entity_id: light.semyons_bedroom
-        from: "off"
-        to: "on"
-        id: turned_on
-    actions:
-      - choose:
-          - alias: Режим сменился, свет горит и его не трогали - перейти на сцену режима
-            conditions:
-              - condition: trigger
-                id: mode
-              - condition: state
-                entity_id: light.semyons_bedroom
-                state: "on"
-              - alias: Горит сцена прошлого режима
-                condition: template
-                value_template: >
-                  {{ states('select.semyons_bedroom_scene')
-                     == trigger.from_state.attributes.scene }}
-            sequence:
-              - action: hue.activate_scene
-                target:
-                  entity_id: "{{ state_attr('sensor.semyons_bedroom_light_mode', 'scene_entity') }}"
-                data:
-                  transition: 1800
-          - alias: Включили без сцены - поставить сцену режима
-            conditions:
-              - condition: trigger
-                id: turned_on
-              # Сцена с кнопки Hue, из приложения, от кноба или автосвета доходит до HA
-              # раньше, чем "свет включён" (история 16-20.12: 23 из 23, на 30 мс - 1,1 с),
-              # поэтому не ждём: свет без сцены - это голое включение.
-              - condition: state
-                entity_id: select.semyons_bedroom_scene
-                state: unknown
-            sequence:
-              - action: hue.activate_scene
-                target:
-                  entity_id: "{{ state_attr('sensor.semyons_bedroom_light_mode', 'scene_entity') }}"
+    use_blueprint:
+      path: semyonchetvertnyh/hue_mode_scene.yaml
+      input:
+        mode_sensor: sensor.semyons_bedroom_light_mode
+        room_light: light.semyons_bedroom
+        scene_select: select.semyons_bedroom_scene
+        auto_scene: scene.semyons_bedroom_auto
+        auto_scene_id: 7bf187f3-75fe-4020-acd3-65fff63172eb
 
   # Ночной режим AL по зонам - зеркалит датчики сна (packages/sleep.yaml):
   #   Home (общие зоны) и Bathroom - пока спят все, кто дома (residents_asleep);

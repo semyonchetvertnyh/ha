@@ -1,0 +1,176 @@
+blueprint:
+  name: Hue room - mode scene
+  description: >-
+    Keeps one Hue scene of a room ("Auto") equal to the scene of the current
+    mode, so the bridge itself can show the right light.
+
+    - Mode changed: the mode's scene is copied into Auto on the bridge. If Auto
+      is what is lit, the room moves to the new look with a slow transition.
+    - Room is off (on a mode change, and 2 s after every turn-off): Auto is
+      written into each lamp without turning it on. Any plain turn-on then
+      comes up in the mode's look in one step.
+    - Whole room turned on without a scene: Auto is recalled so the room keeps
+      following the mode. The lamps already hold these values, so nothing
+      visibly changes. A single lamp turned on by itself is left alone.
+
+    Needs rest_command.hue_api_get and rest_command.hue_api_put
+    (packages/home/lights/hue_bridge.yaml).
+  domain: automation
+  input:
+    mode_sensor:
+      name: Mode sensor
+      description: >-
+        Its `scene_id` attribute is the bridge id of the Hue scene for the
+        current mode.
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+    room_light:
+      name: Hue room or zone
+      selector:
+        entity:
+          filter:
+            - domain: light
+              integration: hue
+    scene_select:
+      name: Scene select of the room
+      description: The Hue select that shows which scene is lit.
+      selector:
+        entity:
+          filter:
+            - domain: select
+              integration: hue
+    auto_scene:
+      name: Auto scene
+      selector:
+        entity:
+          filter:
+            - domain: scene
+              integration: hue
+    auto_scene_id:
+      name: Auto scene id on the bridge
+      description: unique_id of the Auto scene entity.
+      selector:
+        text:
+          multiline: false
+    transition:
+      name: Transition on mode change
+      default: 1800
+      selector:
+        number:
+          min: 0
+          max: 3600
+          step: 1
+          unit_of_measurement: s
+          mode: box
+mode: queued
+max: 5
+max_exceeded: silent
+triggers:
+  - trigger: state
+    entity_id: !input mode_sensor
+    not_from: ["unavailable", "unknown"]
+    not_to: ["unavailable", "unknown"]
+    id: mode
+  - trigger: state
+    entity_id: !input room_light
+    from: "off"
+    to: "on"
+    id: turned_on
+  - trigger: state
+    entity_id: !input room_light
+    from: "on"
+    to: "off"
+    for: "00:00:02"
+    id: turned_off
+variables:
+  mode_sensor: !input mode_sensor
+  room_light: !input room_light
+  scene_select: !input scene_select
+  auto_scene: !input auto_scene
+  auto_scene_id: !input auto_scene_id
+  transition: !input transition
+  # A manual run has no trigger id and works like a mode change
+  kind: "{{ trigger.id | default('mode') }}"
+actions:
+  - choose:
+      - alias: Turned on without a scene - recall Auto if the whole room came on
+        conditions: "{{ kind == 'turned_on' }}"
+        sequence:
+          # Room commands from Apple Home arrive lamp by lamp, give them time
+          - wait_template: >
+              {{ expand(state_attr(room_light, 'entity_id'))
+                 | selectattr('state', 'eq', 'off') | list | count == 0 }}
+            timeout: 3
+            continue_on_timeout: false
+          # A scene from a Hue button, the app, the knob or the presence
+          # automation reaches HA before "light on", so no scene = plain on
+          - condition: "{{ is_state(scene_select, 'unknown') }}"
+          - action: hue.activate_scene
+            target:
+              entity_id: "{{ auto_scene }}"
+    default:
+      - if: "{{ kind == 'mode' }}"
+        then:
+          - variables:
+              following: >
+                {{ is_state(room_light, 'on')
+                   and is_state(scene_select, state_attr(auto_scene, 'name')) }}
+          - action: rest_command.hue_api_get
+            data:
+              path: "scene/{{ state_attr(mode_sensor, 'scene_id') }}"
+            response_variable: source
+          - action: rest_command.hue_api_get
+            data:
+              path: "scene/{{ auto_scene_id }}"
+            response_variable: current
+          - condition: "{{ source.status == 200 and current.status == 200 }}"
+          - variables:
+              src: "{{ source.content.data[0] }}"
+          - alias: Auto differs from the mode's scene - rewrite it
+            if: "{{ current.content.data[0].actions != src.actions }}"
+            then:
+              - action: rest_command.hue_api_put
+                data:
+                  path: "scene/{{ auto_scene_id }}"
+                  payload:
+                    actions: "{{ src.actions }}"
+                    # the bridge rejects a palette with both effect lists
+                    palette: >
+                      {{ dict(src.palette | items
+                              | rejectattr('0', 'in', ['effects', 'effects_v2'])) }}
+                    speed: "{{ src.speed }}"
+              # Rewriting does not touch the lamps, it only makes the scene
+              # inactive. Recall it again to move the room to the new look.
+              - if: "{{ following }}"
+                then:
+                  - action: hue.activate_scene
+                    target:
+                      entity_id: "{{ auto_scene }}"
+                    data:
+                      transition: "{{ transition }}"
+      - alias: Room is off - write Auto into the lamps without turning them on
+        if: "{{ is_state(room_light, 'off') }}"
+        then:
+          - action: rest_command.hue_api_get
+            data:
+              path: "scene/{{ auto_scene_id }}"
+            response_variable: auto
+          - condition: "{{ auto.status == 200 }}"
+          - repeat:
+              for_each: "{{ auto.content.data[0].actions }}"
+              sequence:
+                - if: >
+                    {{ is_state(room_light, 'off')
+                       and repeat.item.action.on.on | default(true) }}
+                  then:
+                    - action: rest_command.hue_api_put
+                      data:
+                        path: "light/{{ repeat.item.target.rid }}"
+                        payload: >
+                          {{ dict(repeat.item.action | items
+                                  | rejectattr('0', 'eq', 'on')) }}
+                      continue_on_error: true
+                    - delay:
+                        milliseconds: 100

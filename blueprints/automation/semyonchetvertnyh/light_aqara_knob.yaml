@@ -11,9 +11,9 @@ blueprint:
     window, and from the start again after a longer pause. The position is kept
     in an input_number, not read back from the bridge. Hold then turns the lights
     off.\n\nHue dimming (optional): with the room's
-    grouped_light id, rotation sends relative steps the bridge computes itself
-    (rest_command.hue_dimming_delta), instead of absolute brightness from HA's
-    lagging state.\n\nTriggers on the knob's Zigbee2MQTT device topic, so action,
+    grouped_light id, the bridge ramps brightness while the knob turns and stops when it
+    stops (rest_command.hue_api_put): two or three commands per turn and
+    the lamps fade by themselves. Rotation does nothing while the lights are off.\n\nTriggers on the knob's Zigbee2MQTT device topic, so action,
     rotation speed and button state come from one message (no race between
     entities). Target individual lights (not a Hue room) if Adaptive Lighting
     manages them.\n"
@@ -91,6 +91,15 @@ blueprint:
           selector:
             text:
               multiline: false
+        dim_rate:
+          name: Dimming rate
+          description: Percent of brightness per second for each degree per second of rotation.
+          default: 0.12
+          selector:
+            number:
+              min: 0.02
+              max: 0.5
+              step: 0.01
 mode: parallel
 max: 6
 max_exceeded: silent
@@ -109,6 +118,7 @@ variables:
   cycle_window: !input cycle_window
   mode_sensor: !input mode_sensor
   grouped_light_id: !input grouped_light_id
+  dim_rate: !input dim_rate
   cycling: '{{ cycle_position != '''' and scene_cycle | count > 0 }}'
   any_on: '{{ light_entities | select(''is_state'', ''on'') | list | count > 0 }}'
   knob_action: '{{ trigger.payload_json.action | default('''') }}'
@@ -117,7 +127,8 @@ variables:
   button_pressed: '{{ trigger.payload_json.action_rotation_button_state | default('''')
     == ''pressed'' }}'
 conditions:
-- '{{ knob_action in [''single'', ''double'', ''hold'', ''rotation''] }}'
+- '{{ knob_action in [''single'', ''double'', ''hold'', ''rotation'',
+  ''start_rotating'', ''stop_rotating''] }}'
 actions:
 - choose:
   - alias: Single press with scene cycle - one scene recall, position kept in HA
@@ -185,16 +196,40 @@ actions:
           | int(2200) }}'
         brightness_pct: 1
         transition: 1
-  - alias: Rotation - brightness, relative step on the Hue bridge
-    conditions: '{{ knob_action == ''rotation'' and not button_pressed and grouped_light_id
-      != '''' }}'
+  - alias: Rotation on a Hue room - the bridge ramps brightness until the knob stops
+    conditions: >-
+      {{ grouped_light_id != '' and not button_pressed
+         and knob_action in ['start_rotating', 'rotation', 'stop_rotating'] }}
     sequence:
-    - action: rest_command.hue_dimming_delta
-      data:
-        grouped_light: '{{ grouped_light_id }}'
-        action: '{{ ''up'' if rotation_speed > 0 else ''down'' }}'
-        delta: '{{ [(rotation_speed | abs * 0.12) | round(1), 100] | min }}'
-        duration: 250
+    - condition: "{{ any_on }}"
+    - if: "{{ knob_action == 'stop_rotating' or rotation_speed == 0 }}"
+      then:
+      # The knob often reports stop and start 10-20 ms apart while it is still
+      # turning. Send the stop only if nothing else follows.
+      - wait_for_trigger:
+        - trigger: mqtt
+          topic: !input knob_topic
+        timeout:
+          milliseconds: 80
+      - condition: "{{ wait.trigger is none }}"
+      - action: rest_command.hue_api_put
+        data:
+          path: "grouped_light/{{ grouped_light_id }}"
+          payload:
+            dimming_delta:
+              action: stop
+      else:
+      # One command per knob message (at most two a second): ramp towards the
+      # limit at the knob's speed. The lamps do the fade themselves.
+      - action: rest_command.hue_api_put
+        data:
+          path: "grouped_light/{{ grouped_light_id }}"
+          payload:
+            dimming_delta:
+              action: "{{ 'up' if rotation_speed > 0 else 'down' }}"
+              brightness_delta: 100
+            dynamics:
+              duration: "{{ (100000 / ([rotation_speed | abs * dim_rate, 5] | max)) | int }}"
   - alias: Rotation - brightness
     conditions: '{{ knob_action == ''rotation'' and not button_pressed }}'
     sequence:

@@ -24,7 +24,8 @@ automation:
     alias: Knob - Semyon’s Bedroom
     description: Нажатие - цикл сцен Hue как у кнопок Hue (первое нажатие - сцена режима,
       следующее в течение 3 с - следующая сцена, после паузы цикл начинается заново),
-      удержание - выключить, вращение - яркость, нажать и крутить - температура.
+      удержание - выключить, вращение - яркость (ведёт сам мост Hue, при выключенном
+      свете не действует), нажать и крутить - температура.
     use_blueprint:
       path: semyonchetvertnyh/light_aqara_knob.yaml
       input:
@@ -40,52 +41,12 @@ automation:
           - scene.semyons_bedroom_arise
         cycle_position: input_number.semyons_bedroom_knob_scene_position
         mode_sensor: sensor.semyons_bedroom_light_mode
+        # Группа комнаты на мосту Hue: яркость при вращении ведёт сам мост
+        grouped_light_id: caf4a0ed-50f9-49b6-8e4f-a60e39103586
 
-  - alias: Switch - Semyon's Bedroom Bedside Lamp
-    id: switch_semyons_bedroom_bedside_lamp
-    description: >-
-      Кнопка Dot на прикроватной лампе (в Hue у неё действие отключено).
-      Нажатие: из выключенного - сцена режима, дальше цикл как у кноба
-      (Night-time, Sleepy, Unwind, Storybook, Shine, Arise). Удержание - выключить.
-      Кнопка Hue остаётся в Hue (выключает свет).
-    mode: queued
-    max: 5
-    max_exceeded: silent
-    triggers:
-      - trigger: state
-        entity_id: event.semyons_bedroom_bedside_lamp_button_1
-        not_from: unavailable
-        not_to: unavailable
-    variables:
-      press: "{{ trigger.to_state.attributes.event_type }}"
-      scene_cycle: [Night-time, Sleepy, Unwind, Storybook, Shine, Arise]
-    conditions:
-      - "{{ press in ['short_release', 'long_press'] }}"
-    actions:
-      - choose:
-          - alias: Удержание - выключить
-            conditions: "{{ press == 'long_press' }}"
-            sequence:
-              - action: light.turn_off
-                target:
-                  entity_id: light.semyons_bedroom
-        default:
-          - variables:
-              current: "{{ states('select.semyons_bedroom_scene') }}"
-              mode_scene: "{{ state_attr('sensor.semyons_bedroom_light_mode', 'scene') }}"
-              next_scene: >
-                {% if is_state('light.semyons_bedroom', 'off') %}
-                  {{ mode_scene if mode_scene in scene_cycle else scene_cycle[0] }}
-                {% elif current in scene_cycle %}
-                  {{ scene_cycle[(scene_cycle.index(current) + 1) % (scene_cycle | count)] }}
-                {% else %}
-                  {{ scene_cycle[0] }}
-                {% endif %}
-          - action: select.select_option
-            target:
-              entity_id: select.semyons_bedroom_scene
-            data:
-              option: "{{ next_scene | trim }}"
+  # Кнопки прикроватной лампы (Dot и Hue) с 22.12.2026 обе живут на мосту Hue:
+  # Dot - цикл сцен, первой идёт Auto (сцена режима, см. modes.yaml), удержание -
+  # выключить комнату. Настройка - behavior_instance "Bedside Lamp" на мосту.
 
   # --- Спальня Иры ---
 
