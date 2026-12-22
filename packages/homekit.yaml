@@ -397,7 +397,7 @@ template:
         temperature_unit: "°C"
         min_temperature: 16
         max_temperature: 30
-        target_temperature_step: 1
+        target_temperature_step: 0.5
         precision: 0.1
         current_temperature: "{{ state_attr('climate.semyons_bedroom_ac', 'current_temperature') }}"
         # Влажность явно пустая: иначе template climate восстанавливает старое значение из restore_state,

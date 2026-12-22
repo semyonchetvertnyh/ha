@@ -17,8 +17,7 @@ template:
         temperature_unit: "°C"
         min_temperature: 17
         max_temperature: 30
-        # Только целые: Follow Me целыми градусами, с половинками коридор 2°C (21.12 ставили 21,5 и 22,5).
-        target_temperature_step: 1
+        target_temperature_step: 0.5
         precision: 0.1
         current_temperature: "{{ states('sensor.semyons_bedroom_temperature') | float(none) }}"
 
@@ -64,8 +63,7 @@ template:
               temperature: >
                 {% from 'ac.jinja' import ac_offset %}
                 {% set mode = hvac_mode if hvac_mode is defined and hvac_mode else states('climate.semyons_bedroom_ac_tuya') %}
-                {# Apple Home даёт выбрать половинку, несмотря на шаг 1 - округляем до целого #}
-                {{ (temperature | float) | round(0, 'common') - ac_offset(mode) | int }}
+                {{ temperature - ac_offset(mode) | int }}
 
         preset_modes: "{{ state_attr('climate.semyons_bedroom_ac_tuya', 'preset_modes') }}"
         preset_mode: "{{ state_attr('climate.semyons_bedroom_ac_tuya', 'preset_mode') }}"
@@ -102,8 +100,7 @@ template:
         temperature_unit: "°C"
         min_temperature: 17
         max_temperature: 30
-        # Только целые: Follow Me целыми градусами, с половинками коридор 2°C (21.12 ставили 21,5 и 22,5).
-        target_temperature_step: 1
+        target_temperature_step: 0.5
         precision: 0.1
         current_temperature: "{{ states('sensor.irynas_bedroom_temperature') | float(none) }}"
 
@@ -148,8 +145,7 @@ template:
               temperature: >
                 {% from 'ac.jinja' import ac_offset %}
                 {% set mode = hvac_mode if hvac_mode is defined and hvac_mode else states('climate.irynas_bedroom_ac_tuya') %}
-                {# Apple Home даёт выбрать половинку, несмотря на шаг 1 - округляем до целого #}
-                {{ (temperature | float) | round(0, 'common') - ac_offset(mode) | int }}
+                {{ temperature - ac_offset(mode) | int }}
 
         preset_modes: "{{ state_attr('climate.irynas_bedroom_ac_tuya', 'preset_modes') }}"
         preset_mode: "{{ state_attr('climate.irynas_bedroom_ac_tuya', 'preset_mode') }}"
@@ -172,8 +168,7 @@ template:
         temperature_unit: "°C"
         min_temperature: 17
         max_temperature: 30
-        # Только целые: Follow Me целыми градусами, с половинками коридор 2°C (21.12 ставили 21,5 и 22,5).
-        target_temperature_step: 1
+        target_temperature_step: 0.5
         precision: 0.1
         current_temperature: "{{ states('sensor.living_room_temperature') | float(none) }}"
 
@@ -218,8 +213,7 @@ template:
               temperature: >
                 {% from 'ac.jinja' import ac_offset %}
                 {% set mode = hvac_mode if hvac_mode is defined and hvac_mode else states('climate.living_room_ac_tuya') %}
-                {# Apple Home даёт выбрать половинку, несмотря на шаг 1 - округляем до целого #}
-                {{ (temperature | float) | round(0, 'common') - ac_offset(mode) | int }}
+                {{ temperature - ac_offset(mode) | int }}
 
         preset_modes: "{{ state_attr('climate.living_room_ac_tuya', 'preset_modes') }}"
         preset_mode: "{{ state_attr('climate.living_room_ac_tuya', 'preset_mode') }}"
