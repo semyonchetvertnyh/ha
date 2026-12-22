@@ -7,6 +7,7 @@ blueprint:
     Follow Me: sends the temperature of a room sensor to a Midea AC as IR "FollowMe" codes
     through a Broadlink remote - whenever the rounded value changes, right after the AC mode or
     setpoint changes (a Wi-Fi command resets Follow Me) and at least every update interval, in any mode. Whole degrees, 0-37 °C. A switched-off AC ignores the codes.
+    With a compressor sensor it also restarts a compressor that stopped in heat mode below the setpoint.
 
     LED (optional): turns the AC LED switch off while the sleep sensor is on - when the person
     falls asleep or when the AC is switched on during sleep - and back on when the sleep sensor
@@ -52,6 +53,19 @@ blueprint:
               value: /1
             - label: Every 2 minutes
               value: /2
+    compressor_sensor:
+      name: Compressor sensor (optional)
+      description: >
+        Binary sensor that is on while the compressor runs. When it turns off in heat mode while
+        the sensor is still below the AC setpoint (a normal stop happens only above it, so the AC
+        stopped on a short ceiling reading after a Wi-Fi command), Follow Me reports one degree
+        less every minute until the compressor runs again, at most 8 minutes. Leave empty to skip.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: binary_sensor
     asleep_sensor:
       name: Sleep sensor (optional)
       description: Binary sensor that is on while the person in this room sleeps. Leave empty to skip the LED part.
@@ -93,6 +107,13 @@ triggers:
     entity_id: !input climate
     not_to: ["unavailable", "unknown"]
     id: follow_me
+  # Even with the resend above the AC can stop on the ceiling reading and then idle for an hour,
+  # because to it the room already looks warm (21.12, living room). Nudge it back on.
+  - trigger: state
+    entity_id: !input compressor_sensor
+    from: "on"
+    to: "off"
+    id: restart
   - trigger: state
     entity_id: !input asleep_sensor
     not_from: ["unavailable", "unknown"]
@@ -114,6 +135,8 @@ triggers:
 
 variables:
   temperature_sensor: !input temperature_sensor
+  climate_entity: !input climate
+  compressor_sensors: !input compressor_sensor
   asleep_sensors: !input asleep_sensor
   led_switches: !input led_switch
   ir_codes:
@@ -165,6 +188,49 @@ variables:
 
 actions:
   - choose:
+      - alias: "Follow Me: restart a compressor that stopped below the setpoint"
+        conditions:
+          - condition: trigger
+            id: restart
+          - condition: state
+            entity_id: !input climate
+            state: heat
+          - condition: template
+            value_template: >
+              {{ compressor_sensors | length > 0 and temperature is not none
+                 and is_number(state_attr(climate_entity, 'temperature'))
+                 and temperature < state_attr(climate_entity, 'temperature') | float }}
+        sequence:
+          - repeat:
+              sequence:
+                - action: remote.send_command
+                  target:
+                    entity_id: !input remote
+                  data:
+                    command: >
+                      {% set t = states(temperature_sensor) | float(0) | round(0, 'common') | int %}
+                      {{ ir_codes.get([[t - 1, 0] | max, 37] | min) }}
+                - wait_for_trigger:
+                    - trigger: state
+                      entity_id: !input compressor_sensor
+                      to: "on"
+                  timeout: "00:01:00"
+                  continue_on_timeout: true
+              until:
+                - condition: template
+                  value_template: >
+                    {{ wait.trigger is not none or repeat.index >= 8
+                       or not is_state(climate_entity, 'heat')
+                       or states(temperature_sensor) | float(99) >= state_attr(climate_entity, 'temperature') | float(0) }}
+          # Back to the real reading.
+          - action: remote.send_command
+            target:
+              entity_id: !input remote
+            data:
+              command: >
+                {% set t = states(temperature_sensor) | float(none) %}
+                {{ ir_codes.get([[t | round(0, 'common') | int, 0] | max, 37] | min) if t is not none else none }}
+
       - alias: "Follow Me: send the sensor temperature"
         conditions:
           - condition: trigger

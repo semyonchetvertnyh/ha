@@ -17,7 +17,8 @@ template:
         temperature_unit: "°C"
         min_temperature: 17
         max_temperature: 30
-        target_temperature_step: 0.5
+        # Только целые: Follow Me целыми градусами, с половинками коридор 2°C (21.12 ставили 21,5 и 22,5).
+        target_temperature_step: 1
         precision: 0.1
         current_temperature: "{{ states('sensor.semyons_bedroom_temperature') | float(none) }}"
 
@@ -100,7 +101,8 @@ template:
         temperature_unit: "°C"
         min_temperature: 17
         max_temperature: 30
-        target_temperature_step: 0.5
+        # Только целые: Follow Me целыми градусами, с половинками коридор 2°C (21.12 ставили 21,5 и 22,5).
+        target_temperature_step: 1
         precision: 0.1
         current_temperature: "{{ states('sensor.irynas_bedroom_temperature') | float(none) }}"
 
@@ -168,7 +170,8 @@ template:
         temperature_unit: "°C"
         min_temperature: 17
         max_temperature: 30
-        target_temperature_step: 0.5
+        # Только целые: Follow Me целыми градусами, с половинками коридор 2°C (21.12 ставили 21,5 и 22,5).
+        target_temperature_step: 1
         precision: 0.1
         current_temperature: "{{ states('sensor.living_room_temperature') | float(none) }}"
 
@@ -317,6 +320,7 @@ automation:
         remote: remote.semyons_bedroom
         climate: climate.semyons_bedroom_ac
         update_interval: "/2"
+        compressor_sensor: binary_sensor.semyons_bedroom_ac_compressor
         asleep_sensor: binary_sensor.semyon_asleep
         led_switch: switch.semyons_bedroom_ac_led
 
@@ -333,6 +337,7 @@ automation:
         remote: remote.irynas_bedroom
         climate: climate.irynas_bedroom_ac
         update_interval: "/2"
+        compressor_sensor: binary_sensor.irynas_bedroom_ac_compressor
         asleep_sensor: binary_sensor.iryna_asleep
         led_switch: switch.irynas_bedroom_ac_led
 
@@ -349,5 +354,6 @@ automation:
         remote: remote.living_room
         climate: climate.living_room_ac
         update_interval: "/2"
+        compressor_sensor: binary_sensor.living_room_ac_compressor
         asleep_sensor: binary_sensor.residents_asleep
         led_switch: switch.living_room_ac_led
