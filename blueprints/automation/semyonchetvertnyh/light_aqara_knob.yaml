@@ -11,9 +11,9 @@ blueprint:
     window, and from the start again after a longer pause. The position is kept
     in an input_number, not read back from the bridge. Hold then turns the lights
     off.\n\nHue dimming (optional): with the room's
-    grouped_light id, the bridge ramps brightness while the knob turns and stops when it
-    stops (rest_command.hue_api_put): two or three commands per turn and
-    the lamps fade by themselves. Rotation does nothing while the lights are off.\n\nTriggers on the knob's Zigbee2MQTT device topic, so action,
+    grouped_light id, each knob message becomes one relative step on the bridge,
+    faded by the lamps over a second, and a stop when the knob stops
+    (rest_command.hue_api_put), like a held Hue dimmer button. Rotation does nothing while the lights are off.\n\nTriggers on the knob's Zigbee2MQTT device topic, so action,
     rotation speed and button state come from one message (no race between
     entities). Target individual lights (not a Hue room) if Adaptive Lighting
     manages them.\n"
@@ -196,7 +196,7 @@ actions:
           | int(2200) }}'
         brightness_pct: 1
         transition: 1
-  - alias: Rotation on a Hue room - the bridge ramps brightness until the knob stops
+  - alias: Rotation on a Hue room - relative steps on the bridge until the knob stops
     conditions: >-
       {{ grouped_light_id != '' and not button_pressed
          and knob_action in ['start_rotating', 'rotation', 'stop_rotating'] }}
@@ -219,17 +219,21 @@ actions:
             dimming_delta:
               action: stop
       else:
-      # One command per knob message (at most two a second): ramp towards the
-      # limit at the knob's speed. The lamps do the fade themselves.
+      # One command per knob message (the knob reports every 0.5-0.9 s): a
+      # relative step sized for one second at the knob's speed, faded over that
+      # second by the lamps. The next message replaces the step in flight, the
+      # stop above halts it. Same as a held Hue dimmer button. A step to the
+      # limit would not do: its duration is spread over the distance left, so
+      # the speed would depend on the current brightness (checked 22.12.2026).
       - action: rest_command.hue_api_put
         data:
           path: "grouped_light/{{ grouped_light_id }}"
           payload:
             dimming_delta:
               action: "{{ 'up' if rotation_speed > 0 else 'down' }}"
-              brightness_delta: 100
+              brightness_delta: "{{ [[rotation_speed | abs * dim_rate, 1] | max, 100] | min | round(1) }}"
             dynamics:
-              duration: "{{ (100000 / ([rotation_speed | abs * dim_rate, 5] | max)) | int }}"
+              duration: 1000
   - alias: Rotation - brightness
     conditions: '{{ knob_action == ''rotation'' and not button_pressed }}'
     sequence:
