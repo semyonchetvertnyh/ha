@@ -64,7 +64,8 @@ template:
               temperature: >
                 {% from 'ac.jinja' import ac_offset %}
                 {% set mode = hvac_mode if hvac_mode is defined and hvac_mode else states('climate.semyons_bedroom_ac_tuya') %}
-                {{ temperature - ac_offset(mode) | int }}
+                {# Apple Home даёт выбрать половинку, несмотря на шаг 1 - округляем до целого #}
+                {{ (temperature | float) | round(0, 'common') - ac_offset(mode) | int }}
 
         preset_modes: "{{ state_attr('climate.semyons_bedroom_ac_tuya', 'preset_modes') }}"
         preset_mode: "{{ state_attr('climate.semyons_bedroom_ac_tuya', 'preset_mode') }}"
@@ -147,7 +148,8 @@ template:
               temperature: >
                 {% from 'ac.jinja' import ac_offset %}
                 {% set mode = hvac_mode if hvac_mode is defined and hvac_mode else states('climate.irynas_bedroom_ac_tuya') %}
-                {{ temperature - ac_offset(mode) | int }}
+                {# Apple Home даёт выбрать половинку, несмотря на шаг 1 - округляем до целого #}
+                {{ (temperature | float) | round(0, 'common') - ac_offset(mode) | int }}
 
         preset_modes: "{{ state_attr('climate.irynas_bedroom_ac_tuya', 'preset_modes') }}"
         preset_mode: "{{ state_attr('climate.irynas_bedroom_ac_tuya', 'preset_mode') }}"
@@ -216,7 +218,8 @@ template:
               temperature: >
                 {% from 'ac.jinja' import ac_offset %}
                 {% set mode = hvac_mode if hvac_mode is defined and hvac_mode else states('climate.living_room_ac_tuya') %}
-                {{ temperature - ac_offset(mode) | int }}
+                {# Apple Home даёт выбрать половинку, несмотря на шаг 1 - округляем до целого #}
+                {{ (temperature | float) | round(0, 'common') - ac_offset(mode) | int }}
 
         preset_modes: "{{ state_attr('climate.living_room_ac_tuya', 'preset_modes') }}"
         preset_mode: "{{ state_attr('climate.living_room_ac_tuya', 'preset_mode') }}"
