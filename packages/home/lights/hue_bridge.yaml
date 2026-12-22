@@ -1,0 +1,47 @@
+# packages/home/lights/hue_bridge.yaml
+#
+# Прямые вызовы API моста Hue (CLIP v2) для того, чего нет в интеграции Hue:
+# перезапись сцены, запись сцены в выключенные лампы, старт и стоп яркости.
+# Схема: Notion "Свет Hue: плавность как у нативного", этап 1.
+# Адрес и ключ моста - в secrets.yaml (hue_api_url, hue_api_key), в git не попадают.
+#
+# path - путь ресурса после /clip/v2/resource/, например "scene" или "light/<id>".
+# payload - словарь, уходит как JSON.
+# Сертификат у моста свой, поэтому verify_ssl: false.
+
+rest_command:
+  hue_api_get:
+    url: !secret hue_api_url
+    method: get
+    headers:
+      hue-application-key: !secret hue_api_key
+    verify_ssl: false
+    timeout: 10
+
+  hue_api_put:
+    url: !secret hue_api_url
+    method: put
+    headers:
+      hue-application-key: !secret hue_api_key
+    payload: "{{ payload | to_json }}"
+    content_type: application/json
+    verify_ssl: false
+    timeout: 10
+
+  hue_api_post:
+    url: !secret hue_api_url
+    method: post
+    headers:
+      hue-application-key: !secret hue_api_key
+    payload: "{{ payload | to_json }}"
+    content_type: application/json
+    verify_ssl: false
+    timeout: 10
+
+  hue_api_delete:
+    url: !secret hue_api_url
+    method: delete
+    headers:
+      hue-application-key: !secret hue_api_key
+    verify_ssl: false
+    timeout: 10
