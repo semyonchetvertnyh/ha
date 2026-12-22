@@ -1,0 +1,19 @@
+automation:
+  - id: icloud_reload
+    alias: "iCloud Reload"
+    description: >-
+      Перезагружает интеграцию Apple iCloud, если Find My отвалился на 2 минуты.
+      Обход бага core#191705 до 2027.1. Не чаще раза в 30 минут.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: state
+        entity_id: device_tracker.semyons_iphone_2
+        to: unavailable
+        for: "00:02:00"
+    actions:
+      - action: homeassistant.reload_config_entry
+        target:
+          entity_id: device_tracker.semyons_iphone_2
+        continue_on_error: true
+      - delay: "00:30:00"
