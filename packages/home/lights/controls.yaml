@@ -71,6 +71,8 @@ automation:
   # Четыре клавиши: 1 - обеденная зона, 2 - кухня (комната Hue: стол и столешница,
   # без потолочного Downlight), 3 - зона ТВ, 4 - Spotlight и TV Glow вместе.
   # 21.12.2026 убраны выключенные триггеры и ветка с погодой для панели Aqara.
+  # С 23.12.2026 клавиши 1-3 включают сцену Auto зоны (сцена режима, modes.yaml),
+  # а не "как было"; горящую зону выключают.
   - id: '1759854006174'
     alias: Switch - Living Room
     description: ''
@@ -103,25 +105,52 @@ automation:
               - condition: trigger
                 id: single_button_1
             sequence:
-              - action: light.toggle
-                target:
-                  entity_id: light.living_room_dining_area
+              - if:
+                  - condition: state
+                    entity_id: light.living_room_dining_area
+                    state: "off"
+                then:
+                  - action: hue.activate_scene
+                    target:
+                      entity_id: scene.living_room_dining_area_auto
+                else:
+                  - action: light.turn_off
+                    target:
+                      entity_id: light.living_room_dining_area
           - alias: If button 2 was pressed
             conditions:
               - condition: trigger
                 id: single_button_2
             sequence:
-              - action: light.toggle
-                target:
-                  entity_id: light.kitchen
+              - if:
+                  - condition: state
+                    entity_id: light.kitchen
+                    state: "off"
+                then:
+                  - action: hue.activate_scene
+                    target:
+                      entity_id: scene.kitchen_auto
+                else:
+                  - action: light.turn_off
+                    target:
+                      entity_id: light.kitchen
           - alias: If button 3 was pressed
             conditions:
               - condition: trigger
                 id: single_button_3
             sequence:
-              - action: light.toggle
-                target:
-                  entity_id: light.living_room_tv_area
+              - if:
+                  - condition: state
+                    entity_id: light.living_room_tv_area
+                    state: "off"
+                then:
+                  - action: hue.activate_scene
+                    target:
+                      entity_id: scene.living_room_tv_area_auto
+                else:
+                  - action: light.turn_off
+                    target:
+                      entity_id: light.living_room_tv_area
           - alias: If button 4 was pressed
             conditions:
               - condition: trigger

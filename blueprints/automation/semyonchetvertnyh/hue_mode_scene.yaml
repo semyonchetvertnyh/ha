@@ -1,11 +1,13 @@
 blueprint:
   name: Hue room - mode scene
   description: >-
-    Keeps one Hue scene of a room ("Auto") equal to the scene of the current
-    mode, so the bridge itself can show the right light.
+    Keeps one Hue scene of a room or zone ("Auto") equal to the scene of the
+    current mode, so the bridge itself can show the right light.
 
-    - Mode changed: the mode's scene is copied into Auto on the bridge. If Auto
-      is what is lit, the room moves to the new look with a slow transition.
+    - Mode changed: the mode's scene is copied into Auto on the bridge. Auto
+      keeps its own set of lamps, so the Auto of a zone can follow a scene of
+      the whole room. If Auto is what is lit, the room moves to the new look
+      with a slow transition.
     - Room is off (on a mode change, and 2 s after every turn-off): Auto is
       written into each lamp without turning it on. Any plain turn-on then
       comes up in the mode's look in one step.
@@ -54,6 +56,18 @@ blueprint:
       selector:
         text:
           multiline: false
+    room_members:
+      name: Whole room is (optional)
+      description: >-
+        Lights and zones that together make the whole room. Fill it in when
+        single lamps of the room are disabled in HA. Empty: the lamps of the
+        room that HA knows.
+      default: []
+      selector:
+        entity:
+          filter:
+            - domain: light
+          multiple: true
     transition:
       name: Transition on mode change
       default: 1800
@@ -61,6 +75,19 @@ blueprint:
         number:
           min: 0
           max: 3600
+          step: 1
+          unit_of_measurement: s
+          mode: box
+    mode_delay:
+      name: Delay on mode change
+      description: >-
+        Rooms change mode at the same moment. Give each room its own delay so
+        they do not talk to the bridge all at once.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 60
           step: 1
           unit_of_measurement: s
           mode: box
@@ -90,7 +117,9 @@ variables:
   scene_select: !input scene_select
   auto_scene: !input auto_scene
   auto_scene_id: !input auto_scene_id
+  room_members: !input room_members
   transition: !input transition
+  mode_delay: !input mode_delay
   # A manual run has no trigger id and works like a mode change
   kind: "{{ trigger.id | default('mode') }}"
 actions:
@@ -100,8 +129,10 @@ actions:
         sequence:
           # Room commands from Apple Home arrive lamp by lamp, give them time
           - wait_template: >
-              {{ expand(state_attr(room_light, 'entity_id'))
-                 | selectattr('state', 'eq', 'off') | list | count == 0 }}
+              {% set lamps = room_members if room_members | count > 0
+                 else expand(state_attr(room_light, 'entity_id'))
+                      | map(attribute='entity_id') | list %}
+              {{ lamps | select('is_state', 'off') | list | count == 0 }}
             timeout: 3
             continue_on_timeout: false
           # A scene from a Hue button, the app, the knob or the presence
@@ -113,6 +144,8 @@ actions:
     default:
       - if: "{{ kind == 'mode' }}"
         then:
+          - delay:
+              seconds: "{{ mode_delay }}"
           - variables:
               following: >
                 {{ is_state(room_light, 'on')
@@ -128,14 +161,26 @@ actions:
           - condition: "{{ source.status == 200 and current.status == 200 }}"
           - variables:
               src: "{{ source.content.data[0] }}"
+              cur: "{{ current.content.data[0] }}"
+          # Auto keeps its own lamps: each takes its action from the mode's
+          # scene. The Auto of a zone takes only its lamps from a room scene.
+          - variables:
+              new_actions: >
+                {% set ns = namespace(out=[]) %}
+                {% for a in cur.actions %}
+                  {% set m = src.actions
+                     | selectattr('target.rid', 'eq', a.target.rid) | list %}
+                  {% set ns.out = ns.out + [m[0] if m else a] %}
+                {% endfor %}
+                {{ ns.out }}
           - alias: Auto differs from the mode's scene - rewrite it
-            if: "{{ current.content.data[0].actions != src.actions }}"
+            if: "{{ cur.actions != new_actions }}"
             then:
               - action: rest_command.hue_api_put
                 data:
                   path: "scene/{{ auto_scene_id }}"
                   payload:
-                    actions: "{{ src.actions }}"
+                    actions: "{{ new_actions }}"
                     # the bridge rejects a palette with both effect lists
                     palette: >
                       {{ dict(src.palette | items

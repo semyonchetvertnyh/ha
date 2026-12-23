@@ -51,6 +51,8 @@ automation:
           - light.kitchen
         watch_extra:
           - light.kitchen_dining_table
+        # Включаем сценой Auto (в ней сцена режима) одной командой, а не "как было"
+        mode_sensor: sensor.kitchen_light_mode
         state_helper: input_select.kitchen_lights
         dark_sensor: binary_sensor.kitchen_bright
         self_automation: automation.lights_kitchen
@@ -78,6 +80,7 @@ automation:
         presence_entity: binary_sensor.living_room_dining_area_occupancy
         light_target:
           - light.living_room_dining_area
+        mode_sensor: sensor.living_room_dining_area_light_mode
         state_helper: input_select.living_room_dining_area_lights
         dark_sensor: binary_sensor.living_room_bright
         # Ночью потолок не зажигаем - светит кухня (Lights - Kitchen)
@@ -114,6 +117,7 @@ automation:
         presence_entity: binary_sensor.living_room_tv_area_occupancy
         light_target:
           - light.living_room_tv_area
+        mode_sensor: sensor.living_room_tv_area_light_mode
         state_helper: input_select.living_room_tv_area_lights
         dark_sensor: binary_sensor.living_room_bright
         # Ночью потолок не зажигаем - светит кухня (Lights - Kitchen)
@@ -255,9 +259,10 @@ automation:
             entity_id: binary_sensor.residents_asleep
             state: "on"
     actions:
-      - action: light.turn_on
+      # Сцена Auto кухни: в ней сцена текущего режима (modes.yaml)
+      - action: hue.activate_scene
         target:
-          entity_id: light.kitchen
+          entity_id: scene.kitchen_auto
       - action: input_select.select_option
         target:
           entity_id: input_select.kitchen_lights

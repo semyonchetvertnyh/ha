@@ -1,7 +1,8 @@
 # packages/home/lights/modes.yaml
 #
-# Каким свет должен быть сейчас: режим -> сцена Hue (спальня Семёна, пилот с 16.12.2026)
-# и ночной режим Adaptive Lighting для зон, которые ещё на нём.
+# Каким свет должен быть сейчас: режим -> сцена Hue (спальня Семёна с 16.12.2026,
+# кухня и две зоны гостиной с 23.12.2026) и ночной режим Adaptive Lighting для зон,
+# которые ещё на нём.
 # Схема: Notion "Свет Hue: плавность как у нативного".
 # HA решает, КАКАЯ сцена и КОГДА; саму сцену и плавный переход делает мост Hue.
 #
@@ -77,6 +78,77 @@ template:
           # Включают всегда Auto: HA держит в ней копию сцены режима
           scene_entity: scene.semyons_bedroom_auto
 
+  # Общие зоны: кухня и гостиная (с 23.12.2026). Режим один на три зоны:
+  # время суток дома или asleep, пока спят все, кто дома. Считается один раз
+  # (mode), датчики зон отличаются только сценами.
+  - triggers:
+      - trigger: state
+        entity_id:
+          - sensor.time_of_day
+          - binary_sensor.residents_asleep
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    variables:
+      scenes:
+        morning: Arise
+        day: Shine
+        evening: Storybook
+        late_evening: Unwind
+        night: Sleepy
+        asleep: Night-time
+      # id сцен на мосту Hue (unique_id сущностей scene.kitchen_* и scene.living_room_*)
+      kitchen_ids:
+        Arise: dc52a1fd-e567-4959-8046-b258f7e57e47
+        Shine: 9a2c35a8-1397-42a4-b5cc-add902e2183f
+        Storybook: 596ae38d-979c-4c09-9b79-bf3382745af1
+        Unwind: 8029b831-cd60-4a90-a696-265efb39da12
+        Sleepy: 571a5b79-c888-41a8-ad8e-8bb2066b6550
+        Night-time: 371c7cd4-47d9-4953-8d68-943782c32d56
+      # Сцены комнаты Living Room: Auto зоны берёт из них только свои лампы
+      living_room_ids:
+        Arise: 53645f9f-c54a-4e1f-b6e2-cefcb43d41eb
+        Shine: c9abb76e-13a8-4f9f-949c-d50339453f2a
+        Storybook: bbeffeda-ccb1-4ef6-ad71-1553ab2d2fe9
+        Unwind: 7967602c-61fd-41bd-a82f-340af3f06f92
+        Sleepy: 49e5e6ed-a75a-41e7-a4f5-ef845fdabf0f
+        Night-time: a6567254-e9a4-4bcd-8d9c-b9eb1f498bd5
+      # Пока датчик сна или время суток недоступны (перезагрузка шаблонов,
+      # старт HA), держим прошлый режим, чтобы свет не дёргался.
+      mode: >-
+        {% set asleep = states('binary_sensor.residents_asleep') %}
+        {% set tod = states('sensor.time_of_day') %}
+        {% set prev = states('sensor.kitchen_light_mode') %}
+        {{ ('asleep' if asleep == 'on' else tod)
+           if asleep in ['on', 'off'] and tod in scenes
+           else prev if prev in scenes else 'day' }}
+    sensor:
+      - name: Kitchen Light Mode
+        unique_id: kitchen_light_mode
+        icon: mdi:theme-light-dark
+        state: "{{ mode }}"
+        attributes:
+          scene: "{{ scenes[mode] }}"
+          scene_id: "{{ kitchen_ids[scenes[mode]] }}"
+          scene_entity: scene.kitchen_auto
+      - name: Living Room Dining Area Light Mode
+        unique_id: living_room_dining_area_light_mode
+        icon: mdi:theme-light-dark
+        state: "{{ mode }}"
+        attributes:
+          scene: "{{ scenes[mode] }}"
+          scene_id: "{{ living_room_ids[scenes[mode]] }}"
+          scene_entity: scene.living_room_dining_area_auto
+      - name: Living Room TV Area Light Mode
+        unique_id: living_room_tv_area_light_mode
+        icon: mdi:theme-light-dark
+        state: "{{ mode }}"
+        attributes:
+          scene: "{{ scenes[mode] }}"
+          scene_id: "{{ living_room_ids[scenes[mode]] }}"
+          scene_entity: scene.living_room_tv_area_auto
+
 automation:
   - alias: Scenes - Semyon's Bedroom
     id: scenes_semyons_bedroom
@@ -94,6 +166,59 @@ automation:
         scene_select: select.semyons_bedroom_scene
         auto_scene: scene.semyons_bedroom_auto
         auto_scene_id: 7bf187f3-75fe-4020-acd3-65fff63172eb
+
+  # Общие зоны (с 23.12.2026): тот же блюпринт, режим - время суток или asleep,
+  # пока спят все. mode_delay разводит запросы к мосту: режим у всех зон
+  # меняется в одну секунду.
+  - alias: Scenes - Kitchen
+    id: scenes_kitchen
+    description: >-
+      Держит сцену Auto кухни равной сцене режима общих зон
+      (sensor.kitchen_light_mode). Смена режима при горящей Auto - плавный
+      переход за 30 мин. Пока свет выключен, вид режима записан в сами лампы.
+    use_blueprint:
+      path: semyonchetvertnyh/hue_mode_scene.yaml
+      input:
+        mode_sensor: sensor.kitchen_light_mode
+        room_light: light.kitchen
+        scene_select: select.kitchen_scene
+        auto_scene: scene.kitchen_auto
+        auto_scene_id: 3370c7f2-651c-42e5-ac87-7dd3b6abbd2e
+        # Лампы стола по отдельности в HA отключены: вся кухня = столешница + зона стола
+        room_members:
+          - light.kitchen_countertop
+          - light.kitchen_dining_table
+        mode_delay: 3
+
+  - alias: Scenes - Living Room Dining Area
+    id: scenes_living_room_dining_area
+    description: >-
+      Держит сцену Auto обеденной зоны гостиной равной сцене режима общих зон.
+      Источник - сцены комнаты Living Room, из них берутся только лампы зоны.
+    use_blueprint:
+      path: semyonchetvertnyh/hue_mode_scene.yaml
+      input:
+        mode_sensor: sensor.living_room_dining_area_light_mode
+        room_light: light.living_room_dining_area
+        scene_select: select.living_room_dining_area_scene
+        auto_scene: scene.living_room_dining_area_auto
+        auto_scene_id: 15fdcbb5-f437-43a3-9c7b-19f316dcf857
+        mode_delay: 6
+
+  - alias: Scenes - Living Room TV Area
+    id: scenes_living_room_tv_area
+    description: >-
+      Держит сцену Auto зоны ТВ гостиной равной сцене режима общих зон.
+      Источник - сцены комнаты Living Room, из них берутся только лампы зоны.
+    use_blueprint:
+      path: semyonchetvertnyh/hue_mode_scene.yaml
+      input:
+        mode_sensor: sensor.living_room_tv_area_light_mode
+        room_light: light.living_room_tv_area
+        scene_select: select.living_room_tv_area_scene
+        auto_scene: scene.living_room_tv_area_auto
+        auto_scene_id: ac7b2fe2-002b-4dd2-a1a3-8b00160fd3d8
+        mode_delay: 9
 
   # Ночной режим AL по зонам - зеркалит датчики сна (packages/sleep.yaml):
   #   Home (общие зоны) и Bathroom - пока спят все, кто дома (residents_asleep);
