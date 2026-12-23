@@ -132,7 +132,8 @@ blueprint:
           name: Блокирующие датчики
           description: >
             Любой в состоянии `on` запрещает включение. Для спален, стола и
-            прихожей это `binary_sensor.asleep`. Тот же смысл, что в
+            прихожей это датчик сна (`binary_sensor.semyon_asleep`,
+            `binary_sensor.iryna_asleep`, `binary_sensor.residents_asleep`). Тот же смысл, что в
             `lights_motion`.
           default: []
           selector:
