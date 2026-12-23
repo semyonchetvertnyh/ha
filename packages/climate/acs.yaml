@@ -311,6 +311,26 @@ script:
     mode: queued
     max: 10
     sequence:
+      # Кондиционер выключен или недоступен: ИК не шлём.
+      - if:
+          - condition: template
+            value_template: "{{ states(climate) in ['off', 'unavailable', 'unknown'] }}"
+        then:
+          # Нажали "вкл" при выключенном: вернуть переключатель в Доме в "выкл".
+          # Два события нужны, чтобы состояние сменилось и HomeKit его перечитал.
+          - if:
+              - condition: template
+                value_template: "{{ desired and is_state(climate, 'off') }}"
+            then:
+              - event: ac_led_set
+                event_data:
+                  climate: "{{ climate }}"
+                  state: true
+              - event: ac_led_set
+                event_data:
+                  climate: "{{ climate }}"
+                  state: false
+          - stop: "Кондиционер выключен"
       - condition: template
         value_template: "{{ states(led) == ('off' if desired else 'on') }}"
       - action: remote.send_command
