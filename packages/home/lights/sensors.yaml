@@ -93,6 +93,9 @@ template:
       # Присутствие для автосвета кухни (Lights - Kitchen). Днём = Kitchen Occupancy.
       # Ночью (спят все, кто дома) кухня отвечает за всю гостиную: потолок гостиной
       # ночью заблокирован, и при выходе в гостиную загорается только кухня.
+      # Вход в квартиру (entryway_presence, держится 3 мин) тоже считается приходом
+      # на кухню, если не спят все: так свет у входа зажигает обычный автосвет
+      # кухни (с 23.12.2026 вместо отдельной автоматизации Lights - Entryway).
       # Сам kitchen_occupancy не трогаем - он выведен в HomeKit.
       - name: Kitchen Lights Occupancy
         unique_id: kitchen_lights_occupancy
@@ -100,7 +103,9 @@ template:
         state: >
           {{ is_state('binary_sensor.kitchen_occupancy', 'on')
              or (is_state('binary_sensor.residents_asleep', 'on')
-                 and is_state('binary_sensor.living_room_occupancy', 'on')) }}
+                 and is_state('binary_sensor.living_room_occupancy', 'on'))
+             or (is_state('binary_sensor.entryway_presence', 'on')
+                 and not is_state('binary_sensor.residents_asleep', 'on')) }}
 
       # --- Светло ли ---
 

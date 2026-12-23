@@ -44,21 +44,16 @@ automation:
         allowed_sensor: binary_sensor.lights_allowed
         # Ночью (спят все, кто дома) - вся гостиная: потолок там ночью заблокирован
         presence_entity: binary_sensor.kitchen_lights_occupancy
-        # Одна команда комнате Hue (стол + столешница). Лампы стола по отдельности
-        # в HA отключены, поэтому за зоной стола следим явно: выключили её из
-        # Дома - это ручное вмешательство
+        # Одна команда комнате Hue (стол + столешница). За лампами следим по
+        # отдельности: выключили зону стола из Дома - это ручное вмешательство
         light_target:
           - light.kitchen
-        watch_extra:
-          - light.kitchen_dining_table
         # Включаем сценой Auto (в ней сцена режима) одной командой, а не "как было"
-        mode_sensor: sensor.kitchen_light_mode
+        on_scene: scene.kitchen_auto
         state_helper: input_select.kitchen_lights
         dark_sensor: binary_sensor.kitchen_bright
-        self_automation: automation.lights_kitchen
         # Стемнело при человеке. Люксметр кухни видит потолок и гостиную
         # (по истории 29-30.11: обеденная зона погасла -> 59 -> 18 lx за 4 с).
-        dark_trigger: true
         dark_guard_sources:
           - light.kitchen_ceiling
           - light.living_room_dining_area
@@ -80,17 +75,15 @@ automation:
         presence_entity: binary_sensor.living_room_dining_area_occupancy
         light_target:
           - light.living_room_dining_area
-        mode_sensor: sensor.living_room_dining_area_light_mode
+        on_scene: scene.living_room_dining_area_auto
         state_helper: input_select.living_room_dining_area_lights
         dark_sensor: binary_sensor.living_room_bright
         # Ночью потолок не зажигаем - светит кухня (Lights - Kitchen)
         block_entities:
           - binary_sensor.residents_asleep
-        self_automation: automation.lights_living_room_dining_area
         # Стемнело при человеке. Люксметр гостиной по истории 30.11-01.12:
         # зона ТВ -80..110 lx, кухня/потолок кухни/споты/шторы -10..30 lx;
         # гирлянда, пеленальный столик, коридор - не видны.
-        dark_trigger: true
         dark_guard_sources:
           - light.living_room_tv_area
           - light.living_room_spotlight
@@ -117,15 +110,13 @@ automation:
         presence_entity: binary_sensor.living_room_tv_area_occupancy
         light_target:
           - light.living_room_tv_area
-        mode_sensor: sensor.living_room_tv_area_light_mode
+        on_scene: scene.living_room_tv_area_auto
         state_helper: input_select.living_room_tv_area_lights
         dark_sensor: binary_sensor.living_room_bright
         # Ночью потолок не зажигаем - светит кухня (Lights - Kitchen)
         block_entities:
           - binary_sensor.residents_asleep
-        self_automation: automation.lights_living_room_tv_area
         # Стемнело при человеке. Тот же люксметр, что у обеденной зоны.
-        dark_trigger: true
         dark_guard_sources:
           - light.living_room_dining_area
           - light.living_room_spotlight
@@ -158,7 +149,6 @@ automation:
         dark_sensor: binary_sensor.irynas_bedroom_bright
         block_entities:
           - binary_sensor.iryna_asleep
-        self_automation: automation.lights_irynas_bedroom
 
   - alias: Lights - Semyon’s Bedroom
     id: lights_semyons_bedroom
@@ -170,15 +160,13 @@ automation:
         light_target:
           - light.semyons_bedroom
         # Включаем сценой режима одной командой, а не "как было"
-        mode_sensor: sensor.semyons_bedroom_light_mode
+        on_scene: scene.semyons_bedroom_auto
         state_helper: input_select.semyons_bedroom_lights
         dark_sensor: binary_sensor.semyons_bedroom_bright
         block_entities:
           - binary_sensor.semyon_asleep
-        self_automation: automation.lights_semyons_bedroom
         # Стемнело при человеке. desk_lamp уже внутри light.semyons_bedroom
         # (разворот группы), стол и штора - отдельно.
-        dark_trigger: true
         dark_guard_sources:
           - light.desk_monitor_bar
           - cover.semyons_bedroom_shade
@@ -201,7 +189,6 @@ automation:
         dark_sensor: binary_sensor.semyons_bedroom_bright
         block_entities:
           - binary_sensor.semyon_asleep
-        self_automation: automation.lights_desk
         arrive_debounce:
           seconds: 10
 
@@ -217,7 +204,6 @@ automation:
           - light.balcony_floor_lamp
         state_helper: input_select.balcony_lights
         dark_sensor: binary_sensor.outdoor_bright
-        self_automation: automation.lights_balcony
 
   - alias: Lights - Bathroom
     id: lights_bathroom
@@ -230,63 +216,6 @@ automation:
           entity_id: light.bathroom
         no_motion_wait:
           seconds: 120
-
-  - alias: Lights - Entryway
-    id: lights_entryway
-    description: >
-      При входе в квартиру зажигает свет на кухне и передаёт его
-      Lights - Kitchen (состояние auto). Гасит сам, только если на кухню
-      так никто и не зашёл.
-    mode: restart
-    triggers:
-      - trigger: state
-        entity_id: binary_sensor.entryway_presence
-        from: "off"
-        to: "on"
-    conditions:
-      - condition: state
-        entity_id: input_select.kitchen_lights
-        state: idle
-      - condition: state
-        entity_id: binary_sensor.lights_allowed
-        state: "on"
-      - condition: not
-        conditions:
-          - condition: state
-            entity_id: binary_sensor.kitchen_bright
-            state: "on"
-          - condition: state
-            entity_id: binary_sensor.residents_asleep
-            state: "on"
-    actions:
-      # Сцена Auto кухни: в ней сцена текущего режима (modes.yaml)
-      - action: hue.activate_scene
-        target:
-          entity_id: scene.kitchen_auto
-      - action: input_select.select_option
-        target:
-          entity_id: input_select.kitchen_lights
-        data:
-          option: auto
-      - wait_for_trigger:
-          - trigger: state
-            entity_id: binary_sensor.entryway_presence
-            to: "off"
-      - condition: state
-        entity_id: binary_sensor.kitchen_occupancy
-        state: "off"
-      - condition: state
-        entity_id: input_select.kitchen_lights
-        state: auto
-      # Сначала idle, потом turn_off - иначе Lights - Kitchen примет это за ручное выключение
-      - action: input_select.select_option
-        target:
-          entity_id: input_select.kitchen_lights
-        data:
-          option: idle
-      - action: light.turn_off
-        target:
-          entity_id: light.kitchen
 
   - alias: Lights - Laundry
     id: lights_laundry

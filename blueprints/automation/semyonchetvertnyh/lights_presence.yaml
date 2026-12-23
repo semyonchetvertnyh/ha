@@ -71,30 +71,18 @@ blueprint:
               domain: light
               multiple: true
 
-        mode_sensor:
-          name: Датчик режима (необязательно)
+        on_scene:
+          name: Сцена включения (необязательно)
           description: >
-            Сенсор с атрибутом `scene_entity` - сцена Hue, которой зона должна
-            загораться сейчас. Если он задан и в зоне ничего не горит, свет
-            включается одним вызовом сцены (`hue.activate_scene`), а не
-            `light.turn_on`: лампы стартуют вместе и сразу правильным светом.
-            Если что-то уже горит, сцену не трогаем - человек мог выбрать её сам.
+            Сцена Hue, которой зона загорается (обычно Auto зоны). Если она задана
+            и в зоне ничего не горит, свет включается одним вызовом сцены
+            (`hue.activate_scene`), а не `light.turn_on`: лампы стартуют вместе и
+            сразу правильным светом. Если что-то уже горит, сцену не трогаем -
+            человек мог выбрать её сам.
           default: []
           selector:
             entity:
-              domain: sensor
-
-        watch_extra:
-          name: Следить также за
-          description: >
-            Лампы и зоны внутри целей, которых HA не видит среди их детей
-            (например зона Hue внутри комнаты, когда отдельные лампы отключены
-            в реестре). Их выключение тоже считается ручным вмешательством.
-          default: []
-          selector:
-            entity:
-              domain: light
-              multiple: true
+              domain: scene
 
         state_helper:
           name: Состояние зоны
@@ -141,55 +129,22 @@ blueprint:
               domain: binary_sensor
               multiple: true
 
-        witnesses:
-          name: Независимые свидетели
-          description: >
-            Техника, которая доказывает присутствие независимо от mmWave:
-            телевизор, ноутбук. Считается занятым в состояниях `on`, `playing`,
-            `paused`.
-
-
-            Свидетель блокирует И гашение, И включение, И досрочное снятие
-            блокировки. Симметрия обязательна: иначе при просмотре кино в темноте
-            долгий провал датчика засчитается как новый приход и зажжёт свет.
-          default: null
-          selector:
-            entity:
-              domain:
-                - binary_sensor
-                - media_player
-              multiple: true
-
     dark_section:
       name: Стемнело при человеке в зоне
       icon: mdi:weather-sunset-down
       collapsed: true
       input:
-        dark_trigger:
-          name: Включать свет, когда стемнело
-          description: >
-            Датчик «светло» ушёл из `on` в `off`, пока в зоне кто-то есть и
-            зона в `idle` - включаем, как при приходе.
-
-
-            Опасность - петля обратной связи: люксметр видит лампы, которые
-            гасит сам человек. Поэтому включаем, только если за «Окно защиты»
-            ни один источник света зоны (цели, их лампы внутри групп и
-            «Источники темноты») не менялся по вине человека. Изменение
-            считается сделанным автосветом, если лампа погасла не позже чем
-            через 10 с после того, как helper её зоны (свой или из «Соседних
-            автосветов») перешёл в `idle`.
-
-
-            Срабатывает один раз на переход в темноту. Если проверка не
-            прошла, повтора не будет до следующего прихода.
-          default: false
-          selector:
-            boolean: {}
-
         dark_guard_sources:
           name: Источники темноты
           description: >
+            Пусто - ветка выключена. Заполнено: когда датчик «светло» уходит из
+            `on` в `off`, пока в зоне кто-то есть и зона в `idle`, свет включается,
+            как при приходе. Опасность - петля: люксметр видит лампы, которые
+            гасит сам человек. Поэтому включаем, только если за «Окно защиты» ни
+            один источник света зоны не менялся по вине человека. Срабатывает один
+            раз на переход в темноту.
+
+
             Лампы и шторы, которые видит люксметр зоны, кроме её собственных
             целей: потолок, соседние зоны открытого пространства, шторы.
             Собирать по истории - на что люксметр реально реагирует. Источник,
@@ -244,44 +199,11 @@ blueprint:
           name: Гасим после отсутствия
           description: >
             Непрерывное отсутствие. Любое мигание датчика обнуляет отсчёт — это и
-            есть защита от сбоя.
+            есть защита от сбоя. Тогда же снимается `blocked`, поэтому слишком
+            короткое значение снимет блокировку у человека, который просто сидит
+            неподвижно.
           default:
             minutes: 10
-          selector:
-            duration:
-              enable_second: true
-
-        empty_release:
-          name: Досрочное снятие блокировки
-          description: >
-            Непрерывное отсутствие, после которого снимается `blocked`, не
-            дожидаясь конца сессии. Нужен для случая «выключил свет, уже выйдя из
-            зоны»: при обычной схеме блокировка держится до конца сессии, и
-            каждый следующий заход отсчёт перезапускает.
-
-
-            Ставить заметно больше типичного провала датчика присутствия: слишком
-            короткое значение снимет блокировку, поставленную человеком, который
-            просто сидит неподвижно. Пока не заполнены свидетели, для зон с
-            неподвижным сидением (телевизор) держать не меньше «Гасим после
-            отсутствия».
-
-
-            Чтобы отключить ветку — выставить равным «Концу сессии».
-          default:
-            minutes: 10
-          selector:
-            duration:
-              enable_second: true
-
-        session_timeout:
-          name: Конец сессии
-          description: >
-            Через сколько снимается `blocked`. Должен быть заметно больше
-            «Гасим после отсутствия»: иначе сбой датчика длиннее таймаута снимет
-            блокировку, которую поставил человек.
-          default:
-            minutes: 20
           selector:
             duration:
               enable_second: true
@@ -297,48 +219,19 @@ blueprint:
             duration:
               enable_second: true
 
-    advanced:
-      name: Дополнительно
-      icon: mdi:tune
-      collapsed: true
-      input:
-        self_automation:
-          name: Эта же автоматизация
-          description: >
-            Укажи здесь саму эту автоматизацию — тогда её включение руками сразу
-            сбрасывает состояние в `idle`.
-
-
-            Выключенная автоматизация замирает вместе со своим состоянием, и
-            через два часа может считать своим свет, которого уже нет.
-            Автоматизация не может увидеть собственное ВЫключение: HA отцепляет
-            триггеры до записи состояния `off`. Поэтому сброс ловится на обратном
-            переходе.
-
-
-            На первом сохранении сущности ещё не существует — оставь поле пустым,
-            сохрани, потом открой и заполни. Без него состояние всё равно
-            рассосётся само за время сессии.
-          default: []
-          selector:
-            entity:
-              domain: automation
-
 mode: queued
 max: 10
 
 variables:
-  mode_sensor: !input mode_sensor
+  on_scene: !input on_scene
   blockers: !input block_entities
-  witness_list: !input witnesses
-  dark_enabled: !input dark_trigger
   dark_sources: !input dark_guard_sources
+  dark_enabled: "{{ dark_sources | count > 0 }}"
   dark_helpers: !input dark_auto_helpers
   dark_window: !input dark_guard_window
 
 trigger_variables:
   targets: !input light_target
-  extra: !input watch_extra
   helper: !input state_helper
 
 triggers:
@@ -358,18 +251,6 @@ triggers:
   - trigger: state
     entity_id: !input presence_entity
     to: "off"
-    for: !input empty_release
-    id: empty_release
-
-  - trigger: state
-    entity_id: !input presence_entity
-    to: "off"
-    for: !input session_timeout
-    id: session_end
-
-  - trigger: state
-    entity_id: !input presence_entity
-    to: "off"
     for: !input failsafe_timeout
     id: failsafe
 
@@ -383,7 +264,7 @@ triggers:
     id: light_went_off
     for: "00:00:05"
     value_template: >
-      {% set roots = (targets | list) + (extra | list) %}
+      {% set roots = targets | list %}
       {% set ns = namespace(watch = roots) %}
       {% for e in roots %}
         {% set raw = state_attr(e, 'entity_id') %}
@@ -412,10 +293,17 @@ triggers:
     event: start
     id: start
 
-  - trigger: state
-    entity_id: !input self_automation
-    from: "off"
-    to: "on"
+  # Собственное включение (off -> on) без отдельного входа с entity_id.
+  # this - снимок состояния автоматизации на момент подключения триггеров:
+  # при включении там ещё `off`, при automation.reload - `unavailable`, при
+  # старте HA состояния нет. Поэтому срабатывает только на включение, как
+  # раньше state-триггер from: off, to: on (проверено 23.12.2026). Без
+  # проверки this.state сбрасывал бы зоны при каждом automation.reload.
+  - alias: Эту автоматизацию включили
+    trigger: template
+    value_template: >
+      {{ this is not none and this.state == 'off'
+         and is_state(this.entity_id, 'on') }}
     id: reset
 
 actions:
@@ -440,29 +328,19 @@ actions:
             condition: template
             value_template: >
               {{ blockers | select('is_state', 'on') | list | count == 0 }}
-          - alias: Свидетели молчат
-            condition: template
-            value_template: >
-              {{ witness_list
-                 | select('is_state', ['on', 'playing', 'paused'])
-                 | list | count == 0 }}
         sequence:
-          - variables:
-              mode_scene: >
-                {{ state_attr(mode_sensor, 'scene_entity')
-                   if mode_sensor is string else none }}
           - if:
-              - alias: Есть сцена режима, и в зоне ничего не горит
+              - alias: Есть сцена включения, и в зоне ничего не горит
                 condition: template
                 value_template: >
-                  {{ mode_scene is string
-                     and states[mode_scene] is not none
-                     and not is_state(mode_scene, 'unavailable')
+                  {{ on_scene is string
+                     and states[on_scene] is not none
+                     and not is_state(on_scene, 'unavailable')
                      and targets | select('is_state', 'on') | list | count == 0 }}
             then:
               - action: hue.activate_scene
                 target:
-                  entity_id: "{{ mode_scene }}"
+                  entity_id: "{{ on_scene }}"
             else:
               - action: light.turn_on
                 target:
@@ -492,12 +370,6 @@ actions:
             condition: template
             value_template: >
               {{ blockers | select('is_state', 'on') | list | count == 0 }}
-          - alias: Свидетели молчат
-            condition: template
-            value_template: >
-              {{ witness_list
-                 | select('is_state', ['on', 'playing', 'paused'])
-                 | list | count == 0 }}
           - alias: Все лампы зоны выключены (горящую человеком не трогаем)
             condition: template
             value_template: >
@@ -513,7 +385,7 @@ actions:
               {% set win = (w.hours | default(0)) * 3600
                          + (w.minutes | default(0)) * 60
                          + (w.seconds | default(0)) %}
-              {% set roots = (targets | list) + (extra | list) + (dark_sources | list) %}
+              {% set roots = (targets | list) + (dark_sources | list) %}
               {% set ns = namespace(watch = roots, human = false) %}
               {% for e in roots %}
                 {% set raw = state_attr(e, 'entity_id') %}
@@ -548,22 +420,18 @@ actions:
               {% endfor %}
               {{ not ns.human }}
         sequence:
-          - variables:
-              mode_scene: >
-                {{ state_attr(mode_sensor, 'scene_entity')
-                   if mode_sensor is string else none }}
           - if:
-              - alias: Есть сцена режима, и в зоне ничего не горит
+              - alias: Есть сцена включения, и в зоне ничего не горит
                 condition: template
                 value_template: >
-                  {{ mode_scene is string
-                     and states[mode_scene] is not none
-                     and not is_state(mode_scene, 'unavailable')
+                  {{ on_scene is string
+                     and states[on_scene] is not none
+                     and not is_state(on_scene, 'unavailable')
                      and targets | select('is_state', 'on') | list | count == 0 }}
             then:
               - action: hue.activate_scene
                 target:
-                  entity_id: "{{ mode_scene }}"
+                  entity_id: "{{ on_scene }}"
             else:
               - action: light.turn_on
                 target:
@@ -581,12 +449,6 @@ actions:
           - condition: state
             entity_id: !input state_helper
             state: auto
-          - alias: Свидетели молчат
-            condition: template
-            value_template: >
-              {{ witness_list
-                 | select('is_state', ['on', 'playing', 'paused'])
-                 | list | count == 0 }}
         sequence:
           - action: input_select.select_option
             target:
@@ -611,30 +473,13 @@ actions:
             data:
               option: blocked
 
-      - alias: Зона опустела — снять блокировку досрочно
+      - alias: Уход — снять блокировку
         conditions:
           - condition: trigger
-            id: empty_release
+            id: leave
           - condition: state
             entity_id: !input state_helper
             state: blocked
-          - alias: Свидетели молчат
-            condition: template
-            value_template: >
-              {{ witness_list
-                 | select('is_state', ['on', 'playing', 'paused'])
-                 | list | count == 0 }}
-        sequence:
-          - action: input_select.select_option
-            target:
-              entity_id: !input state_helper
-            data:
-              option: idle
-
-      - alias: Конец сессии — снять блокировку
-        conditions:
-          - condition: trigger
-            id: session_end
         sequence:
           - action: input_select.select_option
             target:
@@ -674,15 +519,10 @@ actions:
                   {{ targets | select('is_state', 'on') | list | count > 0 }}
             then:
               - if:
-                  - alias: В зоне пусто и свидетели молчат
+                  - alias: В зоне пусто
                     condition: state
                     entity_id: !input presence_entity
                     state: "off"
-                  - condition: template
-                    value_template: >
-                      {{ witness_list
-                         | select('is_state', ['on', 'playing', 'paused'])
-                         | list | count == 0 }}
                 then:
                   - action: input_select.select_option
                     target:

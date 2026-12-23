@@ -6,7 +6,7 @@ blueprint:
     and a warm color\n  - Rotation - adjusts brightness up and down\n  - Press & rotate
     - adjusts color temperature up and down\n\nScene cycle (optional, Hue room): with
     Scene cycle set, single press works like a Hue scene-cycle button - one scene
-    recall per press (hue.activate_scene): the scene of the mode sensor (or the
+    recall per press (hue.activate_scene): the First scene input if set (or the
     first one) first, the next scene in the list on a press within the cycle
     window, and from the start again after a longer pause. The position is kept
     in an input_number, not read back from the bridge. Double press counts as two quick presses - two scenes ahead. Hold then turns the lights
@@ -71,14 +71,15 @@ blueprint:
               max: 10
               step: 0.5
               unit_of_measurement: s
-        mode_sensor:
-          name: Mode sensor (optional)
-          description: Sensor with a `scene_entity` attribute - the scene the cycle starts with.
+        first_scene:
+          name: First scene (optional)
+          description: The scene the cycle starts with, usually the room's Auto scene. It may be outside the list.
           default: ""
           selector:
             entity:
               filter:
-                - domain: sensor
+                - domain: scene
+                  integration: hue
     hue_dimming:
       name: Hue dimming
       collapsed: true
@@ -115,7 +116,7 @@ variables:
   scene_cycle: !input scene_cycle
   cycle_position: !input cycle_position
   cycle_window: !input cycle_window
-  mode_sensor: !input mode_sensor
+  first_scene: !input first_scene
   grouped_light_id: !input grouped_light_id
   dim_rate: !input dim_rate
   cycling: '{{ cycle_position != '''' and scene_cycle | count > 0 }}'
@@ -140,7 +141,7 @@ actions:
           {{ states[cycle_position] is not none
              and (now() - states[cycle_position].last_reported).total_seconds()
                  < cycle_window | float(3) }}
-        mode_scene: '{{ state_attr(mode_sensor, ''scene_entity'') if mode_sensor else none }}'
+        mode_scene: '{{ first_scene if first_scene else none }}'
         steps: '{{ 2 if knob_action == ''double'' else 1 }}'
         next_position: >
           {% if fresh %}

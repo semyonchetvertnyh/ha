@@ -43,7 +43,7 @@ automation:
           - scene.semyons_bedroom_shine
           - scene.semyons_bedroom_arise
         cycle_position: input_number.semyons_bedroom_knob_scene_position
-        mode_sensor: sensor.semyons_bedroom_light_mode
+        first_scene: scene.semyons_bedroom_auto
         # Группа комнаты на мосту Hue: яркость при вращении ведёт сам мост
         grouped_light_id: caf4a0ed-50f9-49b6-8e4f-a60e39103586
 

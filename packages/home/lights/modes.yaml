@@ -38,7 +38,7 @@ template:
       - trigger: event
         event_type: event_template_reloaded
     variables:
-      scenes:
+      scenes: &scenes
         morning: Arise
         day: Shine
         evening: Storybook
@@ -53,30 +53,23 @@ template:
         Unwind: e933c94a-9169-40ea-9f86-6454443746aa
         Sleepy: 1a92c023-2c83-4331-9830-a54729b3dc92
         Night-time: e10632e9-3346-4e86-9af7-1beb407ad352
-      # Режим по сну и времени суток. Пусто, пока датчик сна или время суток
-      # недоступны (перезагрузка шаблонов, старт HA).
-      candidate: >-
+      # Пока датчик сна или время суток недоступны (перезагрузка шаблонов,
+      # старт HA), держим прошлый режим, чтобы свет не дёргался.
+      mode: >-
         {% set asleep = states('binary_sensor.semyon_asleep') %}
         {% set tod = states('sensor.time_of_day') %}
+        {% set prev = states('sensor.semyons_bedroom_light_mode') %}
         {{ ('asleep' if asleep == 'on' else tod)
-           if asleep in ['on', 'off'] and tod in scenes else '' }}
+           if asleep in ['on', 'off'] and tod in scenes
+           else prev if prev in scenes else 'day' }}
     sensor:
-      # Пока candidate пуст, держим прошлый режим (this.state), чтобы свет не дёргался.
       - name: Semyon's Bedroom Light Mode
         unique_id: semyons_bedroom_light_mode
         icon: mdi:theme-light-dark
-        state: >-
-          {% set m = candidate | string | trim %}
-          {{ m if m in scenes else this.state if this.state in scenes else 'day' }}
+        state: "{{ mode }}"
         attributes:
-          scene: >-
-            {% set m = candidate | string | trim %}
-            {{ scenes[m if m in scenes else this.state if this.state in scenes else 'day'] }}
-          scene_id: >-
-            {% set m = candidate | string | trim %}
-            {{ scene_ids[scenes[m if m in scenes else this.state if this.state in scenes else 'day']] }}
-          # Включают всегда Auto: HA держит в ней копию сцены режима
-          scene_entity: scene.semyons_bedroom_auto
+          scene: "{{ scenes[mode] }}"
+          scene_id: "{{ scene_ids[scenes[mode]] }}"
 
   # Общие зоны: кухня и гостиная (с 23.12.2026). Режим один на три зоны:
   # время суток дома или asleep, пока спят все, кто дома. Считается один раз
@@ -91,13 +84,7 @@ template:
       - trigger: event
         event_type: event_template_reloaded
     variables:
-      scenes:
-        morning: Arise
-        day: Shine
-        evening: Storybook
-        late_evening: Unwind
-        night: Sleepy
-        asleep: Night-time
+      scenes: *scenes
       # id сцен на мосту Hue (unique_id сущностей scene.kitchen_* и scene.living_room_*)
       kitchen_ids:
         Arise: dc52a1fd-e567-4959-8046-b258f7e57e47
@@ -131,7 +118,6 @@ template:
         attributes:
           scene: "{{ scenes[mode] }}"
           scene_id: "{{ kitchen_ids[scenes[mode]] }}"
-          scene_entity: scene.kitchen_auto
       - name: Living Room Dining Area Light Mode
         unique_id: living_room_dining_area_light_mode
         icon: mdi:theme-light-dark
@@ -139,7 +125,6 @@ template:
         attributes:
           scene: "{{ scenes[mode] }}"
           scene_id: "{{ living_room_ids[scenes[mode]] }}"
-          scene_entity: scene.living_room_dining_area_auto
       - name: Living Room TV Area Light Mode
         unique_id: living_room_tv_area_light_mode
         icon: mdi:theme-light-dark
@@ -147,7 +132,6 @@ template:
         attributes:
           scene: "{{ scenes[mode] }}"
           scene_id: "{{ living_room_ids[scenes[mode]] }}"
-          scene_entity: scene.living_room_tv_area_auto
 
 automation:
   - alias: Scenes - Semyon's Bedroom
@@ -184,10 +168,6 @@ automation:
         scene_select: select.kitchen_scene
         auto_scene: scene.kitchen_auto
         auto_scene_id: 3370c7f2-651c-42e5-ac87-7dd3b6abbd2e
-        # Лампы стола по отдельности в HA отключены: вся кухня = столешница + зона стола
-        room_members:
-          - light.kitchen_countertop
-          - light.kitchen_dining_table
         mode_delay: 3
 
   - alias: Scenes - Living Room Dining Area

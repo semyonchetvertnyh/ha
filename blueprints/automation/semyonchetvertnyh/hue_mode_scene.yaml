@@ -56,18 +56,6 @@ blueprint:
       selector:
         text:
           multiline: false
-    room_members:
-      name: Whole room is (optional)
-      description: >-
-        Lights and zones that together make the whole room. Fill it in when
-        single lamps of the room are disabled in HA. Empty: the lamps of the
-        room that HA knows.
-      default: []
-      selector:
-        entity:
-          filter:
-            - domain: light
-          multiple: true
     transition:
       name: Transition on mode change
       default: 1800
@@ -117,7 +105,6 @@ variables:
   scene_select: !input scene_select
   auto_scene: !input auto_scene
   auto_scene_id: !input auto_scene_id
-  room_members: !input room_members
   transition: !input transition
   mode_delay: !input mode_delay
   # A manual run has no trigger id and works like a mode change
@@ -129,9 +116,8 @@ actions:
         sequence:
           # Room commands from Apple Home arrive lamp by lamp, give them time
           - wait_template: >
-              {% set lamps = room_members if room_members | count > 0
-                 else expand(state_attr(room_light, 'entity_id'))
-                      | map(attribute='entity_id') | list %}
+              {% set lamps = expand(state_attr(room_light, 'entity_id'))
+                 | map(attribute='entity_id') | list %}
               {{ lamps | select('is_state', 'off') | list | count == 0 }}
             timeout: 3
             continue_on_timeout: false
