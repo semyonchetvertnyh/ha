@@ -73,21 +73,21 @@
 - id: '1760453651233'
   alias: Entryway Lock
   description: 'Автозапирание - замок не заперт (unlocked или полу-заперт: unknown/jammed
-    + semi_locked) и дверь закрыта 3 минуты. Настоящее заедание (jammed без semi_locked)
+    + semi_locked) и дверь закрыта 5 минут. Настоящее заедание (jammed без semi_locked)
     не трогаем'
   triggers:
   - entity_id: lock.entryway
-    for: 00:03:00
+    for: 00:05:00
     to:
     - unlocked
     - unknown
     trigger: state
   - entity_id: binary_sensor.entryway_lock_semi_locked
-    for: 00:03:00
+    for: 00:05:00
     to: 'on'
     trigger: state
   - entity_id: binary_sensor.entryway_door
-    for: 00:03:00
+    for: 00:05:00
     to: 'off'
     trigger: state
   - minutes: /5
@@ -95,17 +95,17 @@
   conditions:
   - condition: state
     entity_id: binary_sensor.entryway_door
-    for: 00:03:00
+    for: 00:05:00
     state: 'off'
   - condition: or
     conditions:
     - condition: state
       entity_id: lock.entryway
-      for: 00:03:00
+      for: 00:05:00
       state: unlocked
     - condition: state
       entity_id: lock.entryway
-      for: 00:03:00
+      for: 00:05:00
       state: unknown
     - condition: and
       conditions:
@@ -114,7 +114,7 @@
         state: jammed
       - condition: state
         entity_id: binary_sensor.entryway_lock_semi_locked
-        for: 00:03:00
+        for: 00:05:00
         state: 'on'
   actions:
   - action: lock.lock
