@@ -60,9 +60,12 @@ automation:
   - alias: Vacuum
     id: vacuum
     description: >-
-      Все ушли на 15 мин и Боб сегодня не убирал - запустить уборку. Незакрытая задача
-      робота (bob_cleaning on) не мешает: vacuum.start её продолжит.
-    mode: single
+      DND Боба включён, пока время суток night или спит хоть кто-то; иначе выключен.
+      Часы в самом роботе (20:00-11:00) - только внешняя рамка.
+      Все ушли на 15 мин, Боб сегодня не убирал и сейчас не ночь - запустить уборку.
+      Незакрытая задача робота (bob_cleaning on) не мешает: vacuum.start её продолжит.
+      Начатую уборку не останавливает.
+    mode: queued
     triggers:
       - trigger: state
         entity_id: zone.home
@@ -70,28 +73,110 @@ automation:
         for:
           minutes: 15
         id: everyone_left
-    conditions:
-      - alias: "If the robot vacuum hasn't cleaned today"
-        condition: template
-        value_template: >
-          {{ (states('sensor.bob_last_clean_begin') | as_datetime | as_local).date() != now().date() }}
-      - alias: Боб сейчас не убирает
-        condition: not
-        conditions:
-          - condition: state
-            entity_id: vacuum.bob
-            state:
-              - cleaning
-              - returning
+      # 1 минута: перезагрузка шаблонов на доли секунды сбивает датчики
+      - trigger: state
+        entity_id:
+          - sensor.time_of_day
+          - binary_sensor.semyon_asleep
+          - binary_sensor.iryna_asleep
+        not_to:
+          - unavailable
+          - unknown
+        for:
+          minutes: 1
+        id: quiet
+      # Робот был не в сети и мог пропустить команду
+      - trigger: state
+        entity_id: switch.bob_do_not_disturb
+        from: unavailable
+        not_to: unknown
+        id: quiet
+      - trigger: homeassistant
+        event: start
+        id: start
     actions:
-      - action: vacuum.set_fan_speed
-        target:
-          entity_id: vacuum.bob
-        data:
-          fan_speed: smart_mode
-      - action: vacuum.start
-        target:
-          entity_id: vacuum.bob
+      - if:
+          - condition: trigger
+            id: start
+        then:
+          - delay: "00:01:00"
+      - variables:
+          quiet: >-
+            {{ is_state('sensor.time_of_day', 'night')
+               or is_state('binary_sensor.semyon_asleep', 'on')
+               or is_state('binary_sensor.iryna_asleep', 'on') }}
+      - choose:
+          - alias: Все ушли - запустить уборку
+            conditions:
+              - condition: trigger
+                id: everyone_left
+              - alias: Сейчас не ночь
+                condition: template
+                value_template: "{{ not quiet }}"
+              - alias: "If the robot vacuum hasn't cleaned today"
+                condition: template
+                value_template: >
+                  {{ (states('sensor.bob_last_clean_begin') | as_datetime | as_local).date() != now().date() }}
+              - alias: Боб сейчас не убирает
+                condition: not
+                conditions:
+                  - condition: state
+                    entity_id: vacuum.bob
+                    state:
+                      - cleaning
+                      - returning
+            sequence:
+              - action: vacuum.set_fan_speed
+                target:
+                  entity_id: vacuum.bob
+                data:
+                  fan_speed: smart_mode
+              - action: vacuum.start
+                target:
+                  entity_id: vacuum.bob
+
+          - alias: Пора тишины - включить DND
+            conditions:
+              - condition: trigger
+                id:
+                  - quiet
+                  - start
+              - condition: template
+                value_template: "{{ quiet }}"
+              - condition: state
+                entity_id: switch.bob_do_not_disturb
+                state: "off"
+            sequence:
+              - action: switch.turn_on
+                target:
+                  entity_id: switch.bob_do_not_disturb
+
+          - alias: Все проснулись, не ночь - выключить DND
+            conditions:
+              - condition: trigger
+                id:
+                  - quiet
+                  - start
+              # Явные значения: если датчик недоступен, DND не трогаем
+              - condition: state
+                entity_id: sensor.time_of_day
+                state:
+                  - morning
+                  - day
+                  - evening
+                  - late_evening
+              - condition: state
+                entity_id:
+                  - binary_sensor.semyon_asleep
+                  - binary_sensor.iryna_asleep
+                state: "off"
+              - condition: state
+                entity_id: switch.bob_do_not_disturb
+                state: "on"
+            sequence:
+              - action: switch.turn_off
+                target:
+                  entity_id: switch.bob_do_not_disturb
 
   - alias: Timer - Vacuum
     id: vacuum_timer
@@ -119,11 +204,11 @@ automation:
         for:
           hours: 4
         id: abandoned
-      - alias: Начался DND Боба (время берётся из его настройки)
-        trigger: template
-        value_template: >
-          {{ is_state('switch.bob_do_not_disturb', 'on')
-             and now().strftime('%H:%M') == states('time.bob_do_not_disturb_begin')[:5] }}
+      - alias: Начался DND Боба
+        trigger: state
+        entity_id: switch.bob_do_not_disturb
+        from: "off"
+        to: "on"
         id: abandoned
     variables:
       progress: >
