@@ -9,7 +9,7 @@ blueprint:
     recall per press (hue.activate_scene): the scene of the mode sensor (or the
     first one) first, the next scene in the list on a press within the cycle
     window, and from the start again after a longer pause. The position is kept
-    in an input_number, not read back from the bridge. Hold then turns the lights
+    in an input_number, not read back from the bridge. Double press counts as two quick presses - two scenes ahead. Hold then turns the lights
     off.\n\nHue dimming (optional): with the room's
     grouped_light id, each knob report becomes one relative step on the bridge,
     sized by the angle turned since the previous report (rest_command.hue_api_put). Rotation does nothing while the lights are off.\n\nTriggers on the knob's Zigbee2MQTT device topic, so action,
@@ -130,8 +130,9 @@ conditions:
   ''start_rotating'', ''stop_rotating''] }}'
 actions:
 - choose:
-  - alias: Single press with scene cycle - one scene recall, position kept in HA
-    conditions: '{{ knob_action == ''single'' and cycling }}'
+  # A double press counts as two quick presses of a Hue button: two scenes ahead
+  - alias: Single or double press with scene cycle - one scene recall, position kept in HA
+    conditions: '{{ knob_action in [''single'', ''double''] and cycling }}'
     sequence:
     - variables:
         position: '{{ states(cycle_position) | int(-1) }}'
@@ -140,15 +141,16 @@ actions:
              and (now() - states[cycle_position].last_reported).total_seconds()
                  < cycle_window | float(3) }}
         mode_scene: '{{ state_attr(mode_sensor, ''scene_entity'') if mode_sensor else none }}'
+        steps: '{{ 2 if knob_action == ''double'' else 1 }}'
         next_position: >
           {% if fresh %}
-            {{ (position + 1) % (scene_cycle | count) }}
+            {{ (position + steps | int) % (scene_cycle | count) }}
           {% elif mode_scene in scene_cycle %}
-            {{ scene_cycle.index(mode_scene) }}
+            {{ (scene_cycle.index(mode_scene) + steps | int - 1) % (scene_cycle | count) }}
           {% elif mode_scene %}
-            -1
+            {{ steps | int - 2 }}
           {% else %}
-            0
+            {{ (steps | int - 1) % (scene_cycle | count) }}
           {% endif %}
         next_scene: '{{ scene_cycle[next_position | int] if next_position | int >= 0 else mode_scene }}'
     # Position first: the next press must see it even while the bridge call is in flight
