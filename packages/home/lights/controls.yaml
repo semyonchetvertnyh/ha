@@ -33,6 +33,8 @@ automation:
         target_light:
           entity_id: light.semyons_bedroom
         scene_cycle:
+          # Тот же порядок, что у кнопки Dot на мосту: первой идёт Auto
+          - scene.semyons_bedroom_auto
           - scene.semyons_bedroom_night_time
           - scene.semyons_bedroom_sleepy
           - scene.semyons_bedroom_unwind
