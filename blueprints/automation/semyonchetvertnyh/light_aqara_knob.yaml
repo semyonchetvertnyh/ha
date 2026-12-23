@@ -11,9 +11,8 @@ blueprint:
     window, and from the start again after a longer pause. The position is kept
     in an input_number, not read back from the bridge. Hold then turns the lights
     off.\n\nHue dimming (optional): with the room's
-    grouped_light id, each knob message becomes one relative step on the bridge,
-    faded by the lamps over a second, and a stop when the knob stops
-    (rest_command.hue_api_put), like a held Hue dimmer button. Rotation does nothing while the lights are off.\n\nTriggers on the knob's Zigbee2MQTT device topic, so action,
+    grouped_light id, each knob report becomes one relative step on the bridge,
+    sized by the angle turned since the previous report (rest_command.hue_api_put). Rotation does nothing while the lights are off.\n\nTriggers on the knob's Zigbee2MQTT device topic, so action,
     rotation speed and button state come from one message (no race between
     entities). Target individual lights (not a Hue room) if Adaptive Lighting
     manages them.\n"
@@ -93,12 +92,12 @@ blueprint:
               multiline: false
         dim_rate:
           name: Dimming rate
-          description: Percent of brightness per second for each degree per second of rotation.
-          default: 0.12
+          description: Percent of brightness per degree of rotation. 0.28 - one full turn covers the whole range.
+          default: 0.2
           selector:
             number:
-              min: 0.02
-              max: 0.5
+              min: 0.05
+              max: 1
               step: 0.01
 mode: parallel
 max: 6
@@ -196,44 +195,29 @@ actions:
           | int(2200) }}'
         brightness_pct: 1
         transition: 1
-  - alias: Rotation on a Hue room - relative steps on the bridge until the knob stops
+  - alias: Rotation on a Hue room - each knob report is one relative step on the bridge
     conditions: >-
       {{ grouped_light_id != '' and not button_pressed
          and knob_action in ['start_rotating', 'rotation', 'stop_rotating'] }}
     sequence:
-    - condition: "{{ any_on }}"
-    - if: "{{ knob_action == 'stop_rotating' or rotation_speed == 0 }}"
-      then:
-      # The knob often reports stop and start 10-20 ms apart while it is still
-      # turning. Send the stop only if nothing else follows.
-      - wait_for_trigger:
-        - trigger: mqtt
-          topic: !input knob_topic
-        timeout:
-          milliseconds: 80
-      - condition: "{{ wait.trigger is none }}"
-      - action: rest_command.hue_api_put
-        data:
-          path: "grouped_light/{{ grouped_light_id }}"
-          payload:
-            dimming_delta:
-              action: stop
-      else:
-      # One command per knob message (the knob reports every 0.5-0.9 s): a
-      # relative step sized for one second at the knob's speed, faded over that
-      # second by the lamps. The next message replaces the step in flight, the
-      # stop above halts it. Same as a held Hue dimmer button. A step to the
-      # limit would not do: its duration is spread over the distance left, so
-      # the speed would depend on the current brightness (checked 22.12.2026).
-      - action: rest_command.hue_api_put
-        data:
-          path: "grouped_light/{{ grouped_light_id }}"
-          payload:
-            dimming_delta:
-              action: "{{ 'up' if rotation_speed > 0 else 'down' }}"
-              brightness_delta: "{{ [[rotation_speed | abs * dim_rate, 1] | max, 100] | min | round(1) }}"
-            dynamics:
-              duration: 1000
+    # The knob reports about twice a second, and action_rotation_angle_speed is
+    # the angle turned since the previous report (checked on real turns
+    # 23.12.2026: 156 while the total angle went 1044 -> 1200). So each report
+    # becomes one relative step of that size on the bridge, faded a bit faster
+    # than the next report can arrive. The light repeats the hand and ends
+    # where the hand ended. Nothing is extrapolated, so no stop is needed:
+    # predicting the next half second from the last one (22.12) kept the light
+    # moving for a whole report after the hand had stopped.
+    - condition: "{{ any_on and rotation_speed != 0 }}"
+    - action: rest_command.hue_api_put
+      data:
+        path: "grouped_light/{{ grouped_light_id }}"
+        payload:
+          dimming_delta:
+            action: "{{ 'up' if rotation_speed > 0 else 'down' }}"
+            brightness_delta: "{{ [[rotation_speed | abs * dim_rate, 0.5] | max, 100] | min | round(1) }}"
+          dynamics:
+            duration: 400
   - alias: Rotation - brightness
     conditions: '{{ knob_action == ''rotation'' and not button_pressed }}'
     sequence:
