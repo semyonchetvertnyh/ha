@@ -1,0 +1,2656 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "lovelace.home_automation",
+  "data": {
+    "config": {
+      "kiosk_mode": {
+        "user_settings": [
+          {
+            "hide_header": true,
+            "users": [
+              "guest",
+              "wallpanel"
+            ]
+          },
+          {
+            "hide_sidebar": true,
+            "users": [
+              "guest"
+            ]
+          }
+        ]
+      },
+      "views": [
+        {
+          "icon": "mdi:lightbulb-group",
+          "max_columns": 4,
+          "path": "light",
+          "sections": [
+            {
+              "cards": [
+                {
+                  "heading": "Дом",
+                  "heading_style": "title",
+                  "icon": "mdi:home-clock-outline",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "sensor.time_of_day",
+                      "name": "Время суток",
+                      "icon": "mdi:theme-light-dark",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "section",
+                      "label": "Сон"
+                    },
+                    {
+                      "entity": "binary_sensor.semyon_asleep",
+                      "name": "Семён",
+                      "icon": "mdi:sleep",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.iryna_asleep",
+                      "name": "Ира",
+                      "icon": "mdi:sleep",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.residents_asleep",
+                      "name": "Все",
+                      "icon": "mdi:weather-night",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "section",
+                      "label": "Автосвет"
+                    },
+                    {
+                      "entity": "binary_sensor.lights_allowed",
+                      "name": "Разрешён",
+                      "icon": "mdi:home-account"
+                    }
+                  ],
+                  "show_header_toggle": false,
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Время суток",
+                  "heading_style": "title",
+                  "icon": "mdi:sun-clock",
+                  "type": "heading"
+                },
+                {
+                  "content": "{% set tod = states('sensor.time_of_day') %}\n{% set le = '19:00' %}\n{% set n = '20:30' %}\n{% set who = [] %}\n{% if is_state('sensor.kitchen_light_mode', 'asleep') %}{% set who = who + ['общие зоны'] %}{% endif %}\n{% if is_state('sensor.semyons_bedroom_light_mode', 'asleep') %}{% set who = who + ['спальня Семёна'] %}{% endif %}\n{% set rows = [\n  ('morning', '06:00 или восход', 'Arise', '-'),\n  ('day', 'полдень', 'Shine', '-'),\n  ('evening', 'закат, если до ' ~ le, 'Storybook', '-'),\n  ('late_evening', le, 'Unwind', '-'),\n  ('night', n, 'Sleepy', 'DND')] %}\n| время суток | с | сцена | Боб |\n|:--|:--|:--|:--|\n{% for w, s, sc, b in rows -%}\n| {{ '**' ~ w ~ ' ←**' if w == tod else w }} | {{ s }} | {{ sc }} | {{ b }} |\n{% endfor -%}\n| {{ '**asleep ←**' if who else 'asleep' }} | спит житель | Night-time | DND |\n\n{% if who %}- `asleep` сейчас = {{ who | join(', ') }}: там Night-time вместо сцены времени суток\n{% endif %}- `asleep` режим комнаты, пока спит её житель (в общих зонах все); по часам не включается\n- `Боб DND` = night или спит хоть кто-то\n- `Боб автозапуск` когда все ушли, но не при DND\n- переход между сценами при горящей Auto = 30 мин\n- границы заданы в `packages/time_of_day.yaml`, здесь переписаны руками",
+                  "type": "markdown",
+                  "grid_options": {
+                    "columns": "full"
+                  }
+                }
+              ],
+              "type": "grid",
+              "column_span": 2
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Боб",
+                  "heading_style": "title",
+                  "icon": "mdi:robot-vacuum",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "vacuum.bob",
+                      "name": "Боб"
+                    },
+                    {
+                      "label": "Не беспокоить",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "switch.bob_do_not_disturb",
+                      "icon": "mdi:bell-off-outline",
+                      "name": "Включён",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "automation.vacuum",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "label": "Уборка",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "sensor.bob_last_clean_begin",
+                      "icon": "mdi:broom",
+                      "name": "Последняя"
+                    }
+                  ],
+                  "show_header_toggle": false,
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Кухня",
+                  "heading_style": "title",
+                  "icon": "mdi:fridge",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "light.kitchen",
+                      "name": "Свет"
+                    },
+                    {
+                      "type": "section",
+                      "label": "Сцена"
+                    },
+                    {
+                      "entity": "select.kitchen_scene",
+                      "icon": "mdi:palette",
+                      "name": "Активная"
+                    },
+                    {
+                      "entity": "sensor.kitchen_light_mode",
+                      "name": "Режим",
+                      "icon": "mdi:theme-light-dark"
+                    },
+                    {
+                      "attribute": "scene",
+                      "entity": "sensor.kitchen_light_mode",
+                      "icon": "mdi:palette-outline",
+                      "name": "По режиму",
+                      "type": "attribute"
+                    },
+                    {
+                      "label": "Автосвет",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "automation.lights_kitchen",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.kitchen_lights",
+                      "icon": "mdi:lightbulb-auto",
+                      "name": "Состояние",
+                      "secondary_info": "last-changed",
+                      "type": "simple-entity"
+                    },
+                    {
+                      "entity": "binary_sensor.kitchen_lights_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.kitchen_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "label": "Вручную",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "light.kitchen_ceiling",
+                      "name": "Потолок"
+                    }
+                  ],
+                  "show_header_toggle": false,
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Гостиная · вся",
+                  "heading_style": "title",
+                  "icon": "mdi:sofa-outline",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "light.living_room",
+                      "name": "Свет"
+                    },
+                    {
+                      "label": "Сцена",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "select.living_room_scene",
+                      "icon": "mdi:palette",
+                      "name": "Активная"
+                    }
+                  ],
+                  "show_header_toggle": false,
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Гостиная · обед",
+                  "heading_style": "title",
+                  "icon": "mdi:silverware-fork-knife",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "light.living_room_dining_area",
+                      "name": "Свет"
+                    },
+                    {
+                      "type": "section",
+                      "label": "Сцена"
+                    },
+                    {
+                      "entity": "select.living_room_dining_area_scene",
+                      "icon": "mdi:palette",
+                      "name": "Активная"
+                    },
+                    {
+                      "entity": "sensor.living_room_dining_area_light_mode",
+                      "name": "Режим",
+                      "icon": "mdi:theme-light-dark"
+                    },
+                    {
+                      "attribute": "scene",
+                      "entity": "sensor.living_room_dining_area_light_mode",
+                      "icon": "mdi:palette-outline",
+                      "name": "По режиму",
+                      "type": "attribute"
+                    },
+                    {
+                      "label": "Автосвет",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "automation.lights_living_room_dining_area",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.living_room_dining_area_lights",
+                      "icon": "mdi:lightbulb-auto",
+                      "name": "Состояние",
+                      "secondary_info": "last-changed",
+                      "type": "simple-entity"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_dining_area_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "label": "Вручную",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "light.living_room_changing_table",
+                      "name": "Пеленальный столик"
+                    }
+                  ],
+                  "show_header_toggle": false,
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Гостиная · ТВ",
+                  "heading_style": "title",
+                  "icon": "mdi:sofa",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "light.living_room_tv_area",
+                      "name": "Свет"
+                    },
+                    {
+                      "type": "section",
+                      "label": "Сцена"
+                    },
+                    {
+                      "entity": "select.living_room_tv_area_scene",
+                      "icon": "mdi:palette",
+                      "name": "Активная"
+                    },
+                    {
+                      "entity": "sensor.living_room_tv_area_light_mode",
+                      "name": "Режим",
+                      "icon": "mdi:theme-light-dark"
+                    },
+                    {
+                      "attribute": "scene",
+                      "entity": "sensor.living_room_tv_area_light_mode",
+                      "icon": "mdi:palette-outline",
+                      "name": "По режиму",
+                      "type": "attribute"
+                    },
+                    {
+                      "label": "Автосвет",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "automation.lights_living_room_tv_area",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.living_room_tv_area_lights",
+                      "icon": "mdi:lightbulb-auto",
+                      "name": "Состояние",
+                      "secondary_info": "last-changed",
+                      "type": "simple-entity"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_tv_area_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "label": "Вручную",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "light.living_room_spotlight",
+                      "name": "Spotlight"
+                    },
+                    {
+                      "entity": "light.living_room_tv_glow",
+                      "name": "TV Glow"
+                    }
+                  ],
+                  "show_header_toggle": false,
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Спальня Семёна",
+                  "heading_style": "title",
+                  "icon": "mdi:human-male",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "light.semyons_bedroom",
+                      "name": "Свет"
+                    },
+                    {
+                      "type": "section",
+                      "label": "Сцена"
+                    },
+                    {
+                      "entity": "select.semyons_bedroom_scene",
+                      "icon": "mdi:palette",
+                      "name": "Активная"
+                    },
+                    {
+                      "entity": "sensor.semyons_bedroom_light_mode",
+                      "name": "Режим",
+                      "icon": "mdi:theme-light-dark"
+                    },
+                    {
+                      "attribute": "scene",
+                      "entity": "sensor.semyons_bedroom_light_mode",
+                      "icon": "mdi:palette-outline",
+                      "name": "По режиму",
+                      "type": "attribute"
+                    },
+                    {
+                      "label": "Автосвет",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "automation.lights_semyons_bedroom",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.semyons_bedroom_lights",
+                      "icon": "mdi:lightbulb-auto",
+                      "name": "Состояние",
+                      "secondary_info": "last-changed",
+                      "type": "simple-entity"
+                    },
+                    {
+                      "entity": "binary_sensor.semyons_bedroom_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.semyons_bedroom_bright",
+                      "name": "Светло"
+                    }
+                  ],
+                  "show_header_toggle": false,
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Рабочий стол",
+                  "heading_style": "title",
+                  "icon": "mdi:desk",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "light.desk_monitor_bar",
+                      "name": "Подсветка монитора"
+                    },
+                    {
+                      "label": "Автосвет",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "automation.lights_desk",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.desk_lights",
+                      "icon": "mdi:lightbulb-auto",
+                      "name": "Состояние",
+                      "secondary_info": "last-changed",
+                      "type": "simple-entity"
+                    },
+                    {
+                      "entity": "binary_sensor.desk_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.semyons_bedroom_bright",
+                      "name": "Светло"
+                    }
+                  ],
+                  "show_header_toggle": false,
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Спальня Иры",
+                  "heading_style": "title",
+                  "icon": "mdi:human-female",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "light.irynas_bedroom",
+                      "name": "Свет"
+                    },
+                    {
+                      "type": "section",
+                      "label": "Adaptive Lighting"
+                    },
+                    {
+                      "entity": "switch.adaptive_lighting_iryna_s_bedroom",
+                      "icon": "mdi:brightness-auto",
+                      "name": "Включён"
+                    },
+                    {
+                      "entity": "switch.adaptive_lighting_iryna_s_bedroom_sleep_mode",
+                      "icon": "mdi:weather-night",
+                      "name": "Sleep Mode"
+                    },
+                    {
+                      "label": "Автосвет",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "automation.lights_irynas_bedroom",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.irynas_bedroom_lights",
+                      "icon": "mdi:lightbulb-auto",
+                      "name": "Состояние",
+                      "secondary_info": "last-changed",
+                      "type": "simple-entity"
+                    },
+                    {
+                      "entity": "binary_sensor.irynas_bedroom_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.irynas_bedroom_bright",
+                      "name": "Светло"
+                    }
+                  ],
+                  "show_header_toggle": false,
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Ванная",
+                  "heading_style": "title",
+                  "icon": "mdi:shower",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "light.bathroom",
+                      "name": "Свет"
+                    },
+                    {
+                      "type": "section",
+                      "label": "Adaptive Lighting"
+                    },
+                    {
+                      "entity": "switch.adaptive_lighting_bathroom",
+                      "icon": "mdi:brightness-auto",
+                      "name": "Включён"
+                    },
+                    {
+                      "entity": "switch.adaptive_lighting_bathroom_sleep_mode",
+                      "icon": "mdi:weather-night",
+                      "name": "Sleep Mode"
+                    },
+                    {
+                      "label": "Автосвет",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "automation.lights_bathroom",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "binary_sensor.bathroom_occupancy",
+                      "name": "Присутствие"
+                    }
+                  ],
+                  "show_header_toggle": false,
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Балкон",
+                  "heading_style": "title",
+                  "icon": "mdi:balcony",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "light.balcony",
+                      "name": "Свет"
+                    },
+                    {
+                      "label": "Автосвет",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "automation.lights_balcony",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.balcony_lights",
+                      "icon": "mdi:lightbulb-auto",
+                      "name": "Состояние",
+                      "secondary_info": "last-changed",
+                      "type": "simple-entity"
+                    },
+                    {
+                      "entity": "binary_sensor.balcony_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.outdoor_bright",
+                      "name": "Светло"
+                    }
+                  ],
+                  "show_header_toggle": false,
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Прихожая и прачечная",
+                  "heading_style": "title",
+                  "icon": "mdi:door-open",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "type": "section",
+                      "label": "Прихожая"
+                    },
+                    {
+                      "entity": "light.entryway",
+                      "name": "Свет"
+                    },
+                    {
+                      "entity": "binary_sensor.entryway_presence",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "label": "Прачечная",
+                      "type": "section"
+                    },
+                    {
+                      "entity": "light.laundry",
+                      "name": "Свет"
+                    },
+                    {
+                      "entity": "automation.lights_laundry",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "binary_sensor.laundry_presence",
+                      "name": "Присутствие"
+                    }
+                  ],
+                  "show_header_toggle": false,
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Весь автосвет",
+                  "heading_style": "title",
+                  "icon": "mdi:gesture-tap",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "action_name": "Выключить",
+                      "icon": "mdi:lightbulb-off-outline",
+                      "name": "Выключить автосвет везде",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "confirmation": {
+                          "text": "Выключить автосвет во всём доме?"
+                        },
+                        "data": {
+                          "stop_actions": false
+                        },
+                        "perform_action": "automation.turn_off",
+                        "target": {
+                          "label_id": "auto_lights"
+                        }
+                      },
+                      "type": "button"
+                    },
+                    {
+                      "action_name": "Включить",
+                      "icon": "mdi:lightbulb-on-outline",
+                      "name": "Включить автосвет везде",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "confirmation": {
+                          "text": "Включить автосвет во всём доме? Включится и автосвет спальни Иры, который выключен намеренно."
+                        },
+                        "perform_action": "automation.turn_on",
+                        "target": {
+                          "label_id": "auto_lights"
+                        }
+                      },
+                      "type": "button"
+                    },
+                    {
+                      "action_name": "Сбросить",
+                      "icon": "mdi:backup-restore",
+                      "name": "Сбросить состояние зон в idle",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "confirmation": {
+                          "text": "Сбросить все зоны в idle?"
+                        },
+                        "data": {
+                          "option": "idle"
+                        },
+                        "perform_action": "input_select.select_option",
+                        "target": {
+                          "entity_id": [
+                            "input_select.kitchen_lights",
+                            "input_select.living_room_dining_area_lights",
+                            "input_select.living_room_tv_area_lights",
+                            "input_select.semyons_bedroom_lights",
+                            "input_select.desk_lights",
+                            "input_select.irynas_bedroom_lights",
+                            "input_select.balcony_lights"
+                          ]
+                        }
+                      },
+                      "type": "button"
+                    }
+                  ],
+                  "show_header_toggle": false,
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "История, 24 ч",
+                  "heading_style": "title",
+                  "icon": "mdi:chart-timeline",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "sensor.time_of_day",
+                      "name": "Время суток"
+                    },
+                    {
+                      "entity": "binary_sensor.semyon_asleep",
+                      "name": "Семён спит"
+                    },
+                    {
+                      "entity": "binary_sensor.iryna_asleep",
+                      "name": "Ира спит"
+                    },
+                    {
+                      "entity": "binary_sensor.residents_asleep",
+                      "name": "Спят все"
+                    }
+                  ],
+                  "hours_to_show": 24,
+                  "type": "history-graph"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Справка",
+                  "heading_style": "title",
+                  "icon": "mdi:help-circle-outline",
+                  "type": "heading"
+                },
+                {
+                  "content": "- `Сцена / Активная = Auto` свет идёт за режимом\n- `Активная = другая` выбрана руками, режим её не меняет, пока свет не погаснет\n- `Активная = Unknown` свет выключен или лампы меняли по одной\n- `Активная` меняется прямо в списке; выбрать `Auto` = вернуть автоматику\n- `Гостиная · вся` сцена на все лампы комнаты, у зон при этом `Unknown`\n- `Режим` время суток дома или asleep\n- `По режиму` сцена режима, она лежит в Auto\n- `Автосвет / Состояние = idle` свет не держит\n- `Состояние = auto` включил сам, сам погасит через 10 мин после ухода\n- `Состояние = blocked` погасили руками, до ухода из зоны не включит\n- `Светло = On` света хватает, автосвет не включится\n- любой свет в зоне автосвета гаснет через 30 мин пустой зоны, даже включённый руками",
+                  "type": "markdown"
+                }
+              ],
+              "type": "grid"
+            }
+          ],
+          "title": "Свет",
+          "type": "sections"
+        },
+        {
+          "title": "Свет и сон",
+          "path": "light-sleep",
+          "icon": "mdi:lightbulb-night",
+          "type": "sections",
+          "max_columns": 3,
+          "header": {
+            "card": {
+              "type": "markdown",
+              "text_only": true,
+              "content": "# Свет и сон"
+            }
+          },
+          "sections": [
+            {
+              "type": "grid",
+              "cards": [
+                {
+                  "type": "heading",
+                  "heading": "Сейчас",
+                  "heading_style": "title",
+                  "icon": "mdi:clock-outline"
+                },
+                {
+                  "type": "entities",
+                  "state_color": true,
+                  "entities": [
+                    {
+                      "type": "section",
+                      "label": "Свет"
+                    },
+                    {
+                      "entity": "sensor.semyons_bedroom_light_mode",
+                      "name": "Режим у Семёна",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "attribute",
+                      "entity": "sensor.semyons_bedroom_light_mode",
+                      "attribute": "scene",
+                      "name": "Сцена режима",
+                      "icon": "mdi:palette"
+                    },
+                    {
+                      "entity": "binary_sensor.lights_allowed",
+                      "name": "Автосвет разрешён",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "section",
+                      "label": "Сон"
+                    },
+                    {
+                      "entity": "binary_sensor.residents_asleep",
+                      "name": "Спят все",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.semyon_asleep",
+                      "name": "Семён",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.iryna_asleep",
+                      "name": "Ира",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.bedtime_window",
+                      "name": "Вечернее окно (20:00-06:00)"
+                    },
+                    {
+                      "entity": "binary_sensor.wakeup_window",
+                      "name": "Утреннее окно (06:00-11:00)"
+                    },
+                    {
+                      "type": "section",
+                      "label": "Улица"
+                    },
+                    {
+                      "entity": "sun.sun",
+                      "name": "Солнце",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.outdoor_bright",
+                      "name": "Светло на улице"
+                    }
+                  ]
+                },
+                {
+                  "type": "history-graph",
+                  "title": "Сон за сутки",
+                  "hours_to_show": 24,
+                  "entities": [
+                    {
+                      "entity": "binary_sensor.semyon_asleep",
+                      "name": "Семён"
+                    },
+                    {
+                      "entity": "binary_sensor.iryna_asleep",
+                      "name": "Ира"
+                    },
+                    {
+                      "entity": "binary_sensor.residents_asleep",
+                      "name": "Все"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "grid",
+              "cards": [
+                {
+                  "type": "heading",
+                  "heading": "Зоны",
+                  "heading_style": "title",
+                  "icon": "mdi:lightbulb-auto"
+                },
+                {
+                  "type": "entities",
+                  "title": "Автосвет",
+                  "state_color": true,
+                  "entities": [
+                    {
+                      "entity": "input_select.kitchen_lights",
+                      "name": "Кухня"
+                    },
+                    {
+                      "entity": "input_select.living_room_dining_area_lights",
+                      "name": "Гостиная · стол"
+                    },
+                    {
+                      "entity": "input_select.living_room_tv_area_lights",
+                      "name": "Гостиная · ТВ"
+                    },
+                    {
+                      "entity": "input_select.semyons_bedroom_lights",
+                      "name": "Спальня Семёна"
+                    },
+                    {
+                      "entity": "input_select.desk_lights",
+                      "name": "Рабочий стол"
+                    },
+                    {
+                      "entity": "input_select.irynas_bedroom_lights",
+                      "name": "Спальня Иры"
+                    },
+                    {
+                      "entity": "input_select.balcony_lights",
+                      "name": "Балкон"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "light.kitchen",
+                  "name": "Кухня"
+                },
+                {
+                  "type": "tile",
+                  "entity": "light.living_room",
+                  "name": "Гостиная"
+                },
+                {
+                  "type": "tile",
+                  "entity": "light.semyons_bedroom",
+                  "name": "Спальня Семёна"
+                },
+                {
+                  "type": "tile",
+                  "entity": "select.semyons_bedroom_scene",
+                  "name": "Сцена у Семёна"
+                },
+                {
+                  "type": "tile",
+                  "entity": "light.irynas_bedroom",
+                  "name": "Спальня Иры"
+                },
+                {
+                  "type": "tile",
+                  "entity": "light.balcony",
+                  "name": "Балкон"
+                }
+              ]
+            },
+            {
+              "type": "grid",
+              "cards": [
+                {
+                  "type": "heading",
+                  "heading": "Управление",
+                  "heading_style": "title",
+                  "icon": "mdi:gesture-tap"
+                },
+                {
+                  "type": "grid",
+                  "columns": 2,
+                  "square": false,
+                  "cards": [
+                    {
+                      "type": "button",
+                      "name": "Выключить автосвет",
+                      "icon": "mdi:lightbulb-off-outline",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "perform_action": "automation.turn_off",
+                        "target": {
+                          "label_id": "auto_lights"
+                        },
+                        "data": {
+                          "stop_actions": false
+                        },
+                        "confirmation": {
+                          "text": "Выключить автосвет во всём доме?"
+                        }
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "name": "Включить автосвет",
+                      "icon": "mdi:lightbulb-on-outline",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "perform_action": "automation.turn_on",
+                        "target": {
+                          "label_id": "auto_lights"
+                        }
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "name": "Сброс состояний",
+                      "icon": "mdi:backup-restore",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "perform_action": "input_select.select_option",
+                        "data": {
+                          "option": "idle"
+                        },
+                        "target": {
+                          "entity_id": [
+                            "input_select.kitchen_lights",
+                            "input_select.living_room_dining_area_lights",
+                            "input_select.living_room_tv_area_lights",
+                            "input_select.semyons_bedroom_lights",
+                            "input_select.desk_lights",
+                            "input_select.irynas_bedroom_lights",
+                            "input_select.balcony_lights"
+                          ]
+                        },
+                        "confirmation": {
+                          "text": "Сбросить все зоны в idle?"
+                        }
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "name": "Диагностика",
+                      "icon": "mdi:stethoscope",
+                      "tap_action": {
+                        "action": "navigate",
+                        "navigation_path": "/home-automation/light-sleep-diagnostics"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "Диагностика",
+          "path": "light-sleep-diagnostics",
+          "subview": true,
+          "back_path": "/home-automation/light-sleep",
+          "type": "sections",
+          "max_columns": 3,
+          "sections": [
+            {
+              "cards": [
+                {
+                  "heading": "Разрешение",
+                  "heading_style": "title",
+                  "icon": "mdi:check-decagram",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "binary_sensor.lights_allowed",
+                      "name": "Автосвет разрешён",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "zone.home",
+                      "name": "Людей дома"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.residents_asleep",
+                      "name": "Спим"
+                    },
+                    {
+                      "entity": "binary_sensor.outdoor_bright",
+                      "name": "Светло на улице"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "cards": [
+                    {
+                      "confirmation": {
+                        "text": "Выключить автосвет во всём доме?"
+                      },
+                      "icon": "mdi:lightbulb-off-outline",
+                      "name": "Выключить всё",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "data": {
+                          "stop_actions": false
+                        },
+                        "perform_action": "automation.turn_off",
+                        "target": {
+                          "label_id": "auto_lights"
+                        }
+                      },
+                      "type": "button"
+                    },
+                    {
+                      "icon": "mdi:lightbulb-on-outline",
+                      "name": "Включить всё",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "perform_action": "automation.turn_on",
+                        "target": {
+                          "label_id": "auto_lights"
+                        }
+                      },
+                      "type": "button"
+                    },
+                    {
+                      "confirmation": {
+                        "text": "Сбросить все зоны в idle?"
+                      },
+                      "icon": "mdi:backup-restore",
+                      "name": "Сброс состояний",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "data": {
+                          "option": "idle"
+                        },
+                        "perform_action": "input_select.select_option",
+                        "target": {
+                          "entity_id": [
+                            "input_select.kitchen_lights",
+                            "input_select.living_room_dining_area_lights",
+                            "input_select.living_room_tv_area_lights",
+                            "input_select.semyons_bedroom_lights",
+                            "input_select.desk_lights",
+                            "input_select.irynas_bedroom_lights",
+                            "input_select.balcony_lights"
+                          ]
+                        }
+                      },
+                      "type": "button"
+                    }
+                  ],
+                  "columns": 3,
+                  "square": false,
+                  "type": "grid"
+                },
+                {
+                  "heading": "Кухня",
+                  "icon": "mdi:fridge",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_kitchen",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.kitchen_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.kitchen_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.kitchen_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "entity": "sensor.kitchen_illuminance",
+                      "name": "Освещенность"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.kitchen_countertop",
+                      "name": "Столешница"
+                    },
+                    {
+                      "entity": "light.kitchen_dining_table",
+                      "name": "Обеденный стол"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Гостиная · обеденная зона",
+                  "icon": "mdi:silverware-fork-knife",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_living_room_dining_area",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.living_room_dining_area_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_dining_area_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.living_room_dining_area",
+                      "name": "Свет"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Гостиная · ТВ-зона",
+                  "icon": "mdi:sofa",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_living_room_tv_area",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.living_room_tv_area_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_tv_area_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.living_room_tv_area",
+                      "name": "Свет"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Спальня Ирины",
+                  "icon": "mdi:human-female",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_irynas_bedroom",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.irynas_bedroom_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.irynas_bedroom_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.irynas_bedroom_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.irynas_bedroom_ceiling",
+                      "name": "Свет"
+                    },
+                    {
+                      "entity": "light.irynas_bedroom_speakers_glow",
+                      "name": "Колонки"
+                    },
+                    {
+                      "entity": "light.irynas_bedside_lamp",
+                      "name": "Бра"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Спальня Семёна",
+                  "icon": "mdi:human-male",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_semyons_bedroom",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.semyons_bedroom_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.semyons_bedroom_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.semyons_bedroom_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.semyons_bedroom",
+                      "name": "Свет"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Рабочий стол",
+                  "icon": "mdi:desk",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_desk",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.desk_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.desk_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.semyons_bedroom_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.desk_monitor_bar",
+                      "name": "Монитор"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Балкон",
+                  "icon": "mdi:balcony",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_balcony",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.balcony_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.balcony_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.outdoor_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.balcony_downlight",
+                      "name": "Свет"
+                    },
+                    {
+                      "entity": "light.balcony_floor_lamp",
+                      "name": "Торшер"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Простые зоны",
+                  "heading_style": "title",
+                  "icon": "mdi:door-open",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "binary_sensor.entryway_presence",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "light.entryway",
+                      "name": "Свет"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "automation.lights_laundry",
+                      "name": "Прачечная",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "binary_sensor.laundry_presence",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "light.laundry",
+                      "name": "Свет"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "automation.lights_bathroom",
+                      "name": "Ванная",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "binary_sensor.bathroom_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "light.bathroom",
+                      "name": "Свет"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Здоровье датчиков",
+                  "heading_style": "title",
+                  "icon": "mdi:heart-pulse",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "binary_sensor.kitchen_occupancy",
+                      "name": "Кухня",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_dining_area_occupancy",
+                      "name": "Гостиная · обеденная зона",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_tv_area_occupancy",
+                      "name": "Гостиная · ТВ-зона",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.semyons_bedroom_occupancy",
+                      "name": "Спальня Семена",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.irynas_bedroom_occupancy",
+                      "name": "Спальня Ирины",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "secondary_info": "last-changed",
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.desk_occupancy",
+                      "name": "Рабочий стол",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.bathroom_occupancy",
+                      "name": "Ванная",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.balcony_occupancy",
+                      "name": "Балкон",
+                      "secondary_info": "last-changed"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Кто спит",
+                  "heading_style": "title",
+                  "icon": "mdi:sleep",
+                  "type": "heading"
+                },
+                {
+                  "color": "state",
+                  "entities": [
+                    {
+                      "entity": "binary_sensor.residents_asleep",
+                      "name": "Спят все",
+                      "secondary_info": "last_changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.semyon_asleep",
+                      "name": "Семён спит",
+                      "secondary_info": "last_changed"
+                    },
+                    {
+                      "entity": "binary_sensor.iryna_asleep",
+                      "name": "Ира спит",
+                      "secondary_info": "last_changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "person.semyon",
+                      "name": "Семён"
+                    },
+                    {
+                      "entity": "person.iryna",
+                      "name": "Ира"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.bedtime_window",
+                      "name": "Вечернее окно (20:00-06:00)"
+                    },
+                    {
+                      "entity": "binary_sensor.wakeup_window",
+                      "name": "Утреннее окно (06:00-11:00)"
+                    }
+                  ],
+                  "type": "entities"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "binary_sensor.semyon_asleep",
+                      "name": "Семён"
+                    },
+                    {
+                      "entity": "binary_sensor.iryna_asleep",
+                      "name": "Ира"
+                    },
+                    {
+                      "entity": "binary_sensor.residents_asleep",
+                      "name": "Все"
+                    }
+                  ],
+                  "hours_to_show": 24,
+                  "title": "Последние сутки",
+                  "type": "history-graph"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Сигналы Семёна",
+                  "icon": "mdi:human-male",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "light.semyons_bedroom",
+                      "name": "Свет в спальне",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.semyons_bedroom_occupancy",
+                      "name": "Присутствие",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "cover.semyons_bedroom_shade",
+                      "name": "Штора",
+                      "secondary_info": "last-changed"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Сигналы Иры",
+                  "icon": "mdi:human-female",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "binary_sensor.irynas_bedroom_occupancy",
+                      "name": "Присутствие (не участвует)",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.irynas_bedroom_speakers_glow",
+                      "name": "Колонки (Glow)",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "light.irynas_bedroom_ceiling",
+                      "name": "Свет",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "light.irynas_bedside_lamp",
+                      "name": "Бра",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "cover.irynas_bedroom_shade",
+                      "name": "Штора",
+                      "secondary_info": "last-changed"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Ночной режим (AL)",
+                  "heading_style": "title",
+                  "icon": "mdi:weather-night",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "switch.adaptive_lighting_iryna_s_bedroom_sleep_mode",
+                      "name": "Спальня Иры",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "switch.adaptive_lighting_bathroom_sleep_mode",
+                      "name": "Ванная",
+                      "secondary_info": "last-changed"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Автоматизации",
+                  "heading_style": "title",
+                  "icon": "mdi:robot",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.adaptive_lighting_sleep_mode",
+                      "name": "Adaptive Lighting - Sleep Mode",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "automation.shades",
+                      "name": "Shades",
+                      "secondary_info": "last-triggered"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "type": "grid",
+              "cards": [
+                {
+                  "type": "heading",
+                  "heading": "Сцены Hue",
+                  "heading_style": "title",
+                  "icon": "mdi:palette"
+                },
+                {
+                  "type": "entities",
+                  "state_color": true,
+                  "entities": [
+                    {
+                      "entity": "sensor.semyons_bedroom_light_mode",
+                      "name": "Режим спальни Семёна",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "select.semyons_bedroom_scene",
+                      "name": "Сцена сейчас"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "automation.scenes_semyons_bedroom",
+                      "name": "Scenes - Semyon's Bedroom",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "automation.knob_semyons_bedroom",
+                      "name": "Knob - Semyon’s Bedroom",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "automation.switch_semyons_bedroom_bedside_lamp",
+                      "name": "Кнопка Dot у кровати",
+                      "secondary_info": "last-triggered"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "icon": "mdi:lightbulb-auto",
+          "max_columns": 3,
+          "path": "autolight",
+          "sections": [
+            {
+              "cards": [
+                {
+                  "heading": "Разрешение",
+                  "heading_style": "title",
+                  "icon": "mdi:check-decagram",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "binary_sensor.lights_allowed",
+                      "name": "Автосвет разрешён",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "zone.home",
+                      "name": "Людей дома"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.residents_asleep",
+                      "name": "Спим"
+                    },
+                    {
+                      "entity": "binary_sensor.outdoor_bright",
+                      "name": "Светло на улице"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "cards": [
+                    {
+                      "confirmation": {
+                        "text": "Выключить автосвет во всём доме?"
+                      },
+                      "icon": "mdi:lightbulb-off-outline",
+                      "name": "Выключить всё",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "data": {
+                          "stop_actions": false
+                        },
+                        "perform_action": "automation.turn_off",
+                        "target": {
+                          "label_id": "auto_lights"
+                        }
+                      },
+                      "type": "button"
+                    },
+                    {
+                      "icon": "mdi:lightbulb-on-outline",
+                      "name": "Включить всё",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "perform_action": "automation.turn_on",
+                        "target": {
+                          "label_id": "auto_lights"
+                        }
+                      },
+                      "type": "button"
+                    },
+                    {
+                      "confirmation": {
+                        "text": "Сбросить все зоны в idle?"
+                      },
+                      "icon": "mdi:backup-restore",
+                      "name": "Сброс состояний",
+                      "tap_action": {
+                        "action": "perform-action",
+                        "data": {
+                          "option": "idle"
+                        },
+                        "perform_action": "input_select.select_option",
+                        "target": {
+                          "entity_id": [
+                            "input_select.kitchen_lights",
+                            "input_select.living_room_dining_area_lights",
+                            "input_select.living_room_tv_area_lights",
+                            "input_select.semyons_bedroom_lights",
+                            "input_select.desk_lights",
+                            "input_select.irynas_bedroom_lights",
+                            "input_select.balcony_lights"
+                          ]
+                        }
+                      },
+                      "type": "button"
+                    }
+                  ],
+                  "columns": 3,
+                  "square": false,
+                  "type": "grid"
+                },
+                {
+                  "heading": "Кухня",
+                  "icon": "mdi:fridge",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_kitchen",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.kitchen_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.kitchen_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.kitchen_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "entity": "sensor.kitchen_illuminance",
+                      "name": "Освещенность"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.kitchen_countertop",
+                      "name": "Столешница"
+                    },
+                    {
+                      "entity": "light.kitchen_dining_table",
+                      "name": "Обеденный стол"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Гостиная · обеденная зона",
+                  "icon": "mdi:silverware-fork-knife",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_living_room_dining_area",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.living_room_dining_area_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_dining_area_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.living_room_dining_area",
+                      "name": "Свет"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Гостиная · ТВ-зона",
+                  "icon": "mdi:sofa",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_living_room_tv_area",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.living_room_tv_area_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_tv_area_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.living_room_tv_area",
+                      "name": "Свет"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Спальня Ирины",
+                  "icon": "mdi:human-female",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_irynas_bedroom",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.irynas_bedroom_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.irynas_bedroom_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.irynas_bedroom_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.irynas_bedroom_ceiling",
+                      "name": "Свет"
+                    },
+                    {
+                      "entity": "light.irynas_bedroom_speakers_glow",
+                      "name": "Колонки"
+                    },
+                    {
+                      "entity": "light.irynas_bedside_lamp",
+                      "name": "Бра"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Спальня Семёна",
+                  "icon": "mdi:human-male",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_semyons_bedroom",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.semyons_bedroom_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.semyons_bedroom_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.semyons_bedroom_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.semyons_bedroom",
+                      "name": "Свет"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Рабочий стол",
+                  "icon": "mdi:desk",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_desk",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.desk_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.desk_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.semyons_bedroom_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.desk_monitor_bar",
+                      "name": "Монитор"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Балкон",
+                  "icon": "mdi:balcony",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.lights_balcony",
+                      "name": "Автоматизация",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "input_select.balcony_lights",
+                      "name": "Состояние"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.balcony_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "binary_sensor.outdoor_bright",
+                      "name": "Светло"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.balcony_downlight",
+                      "name": "Свет"
+                    },
+                    {
+                      "entity": "light.balcony_floor_lamp",
+                      "name": "Торшер"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Простые зоны",
+                  "heading_style": "title",
+                  "icon": "mdi:door-open",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "binary_sensor.entryway_presence",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "light.entryway",
+                      "name": "Свет"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "automation.lights_laundry",
+                      "name": "Прачечная",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "binary_sensor.laundry_presence",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "light.laundry",
+                      "name": "Свет"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "automation.lights_bathroom",
+                      "name": "Ванная",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "binary_sensor.bathroom_occupancy",
+                      "name": "Присутствие"
+                    },
+                    {
+                      "entity": "light.bathroom",
+                      "name": "Свет"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Здоровье датчиков",
+                  "heading_style": "title",
+                  "icon": "mdi:heart-pulse",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "binary_sensor.kitchen_occupancy",
+                      "name": "Кухня",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_dining_area_occupancy",
+                      "name": "Гостиная · обеденная зона",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.living_room_tv_area_occupancy",
+                      "name": "Гостиная · ТВ-зона",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.semyons_bedroom_occupancy",
+                      "name": "Спальня Семена",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.irynas_bedroom_occupancy",
+                      "name": "Спальня Ирины",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "secondary_info": "last-changed",
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.desk_occupancy",
+                      "name": "Рабочий стол",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.bathroom_occupancy",
+                      "name": "Ванная",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.balcony_occupancy",
+                      "name": "Балкон",
+                      "secondary_info": "last-changed"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [],
+              "type": "grid"
+            }
+          ],
+          "title": "Автосвет",
+          "type": "sections",
+          "header": {
+            "card": {
+              "content": "# Автосвет",
+              "text_only": true,
+              "type": "markdown"
+            }
+          }
+        },
+        {
+          "icon": "mdi:sleep",
+          "max_columns": 3,
+          "path": "sleep",
+          "sections": [
+            {
+              "cards": [
+                {
+                  "heading": "Кто спит",
+                  "heading_style": "title",
+                  "icon": "mdi:sleep",
+                  "type": "heading"
+                },
+                {
+                  "color": "state",
+                  "entities": [
+                    {
+                      "entity": "binary_sensor.residents_asleep",
+                      "name": "Спят все",
+                      "secondary_info": "last_changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.semyon_asleep",
+                      "name": "Семён спит",
+                      "secondary_info": "last_changed"
+                    },
+                    {
+                      "entity": "binary_sensor.iryna_asleep",
+                      "name": "Ира спит",
+                      "secondary_info": "last_changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "person.semyon",
+                      "name": "Семён"
+                    },
+                    {
+                      "entity": "person.iryna",
+                      "name": "Ира"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "binary_sensor.bedtime_window",
+                      "name": "Вечернее окно (20:00-06:00)"
+                    },
+                    {
+                      "entity": "binary_sensor.wakeup_window",
+                      "name": "Утреннее окно (06:00-11:00)"
+                    }
+                  ],
+                  "type": "entities"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "binary_sensor.semyon_asleep",
+                      "name": "Семён"
+                    },
+                    {
+                      "entity": "binary_sensor.iryna_asleep",
+                      "name": "Ира"
+                    },
+                    {
+                      "entity": "binary_sensor.residents_asleep",
+                      "name": "Все"
+                    }
+                  ],
+                  "hours_to_show": 24,
+                  "title": "Последние сутки",
+                  "type": "history-graph"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Сигналы Семёна",
+                  "icon": "mdi:human-male",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "light.semyons_bedroom",
+                      "name": "Свет в спальне",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "binary_sensor.semyons_bedroom_occupancy",
+                      "name": "Присутствие",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "cover.semyons_bedroom_shade",
+                      "name": "Штора",
+                      "secondary_info": "last-changed"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Сигналы Иры",
+                  "icon": "mdi:human-female",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "binary_sensor.irynas_bedroom_occupancy",
+                      "name": "Присутствие (не участвует)",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "light.irynas_bedroom_speakers_glow",
+                      "name": "Колонки (Glow)",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "light.irynas_bedroom_ceiling",
+                      "name": "Свет",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "light.irynas_bedside_lamp",
+                      "name": "Бра",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "type": "divider"
+                    },
+                    {
+                      "entity": "cover.irynas_bedroom_shade",
+                      "name": "Штора",
+                      "secondary_info": "last-changed"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            },
+            {
+              "cards": [
+                {
+                  "heading": "Ночной режим (AL)",
+                  "heading_style": "title",
+                  "icon": "mdi:weather-night",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "switch.adaptive_lighting_iryna_s_bedroom_sleep_mode",
+                      "name": "Спальня Иры",
+                      "secondary_info": "last-changed"
+                    },
+                    {
+                      "entity": "switch.adaptive_lighting_bathroom_sleep_mode",
+                      "name": "Ванная",
+                      "secondary_info": "last-changed"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                },
+                {
+                  "heading": "Автоматизации",
+                  "heading_style": "title",
+                  "icon": "mdi:robot",
+                  "type": "heading"
+                },
+                {
+                  "entities": [
+                    {
+                      "entity": "automation.adaptive_lighting_sleep_mode",
+                      "name": "Adaptive Lighting - Sleep Mode",
+                      "secondary_info": "last-triggered"
+                    },
+                    {
+                      "entity": "automation.shades",
+                      "name": "Shades",
+                      "secondary_info": "last-triggered"
+                    }
+                  ],
+                  "state_color": true,
+                  "type": "entities"
+                }
+              ],
+              "type": "grid"
+            }
+          ],
+          "title": "Сон",
+          "type": "sections",
+          "header": {
+            "card": {
+              "content": "# Сон",
+              "text_only": true,
+              "type": "markdown"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
