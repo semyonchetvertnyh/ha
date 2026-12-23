@@ -1,13 +1,15 @@
 # Переключатель LED кондиционера (Inventor/Midea), который управляется только ИК-командой toggle без обратной связи.
 # Состояние держит сам переключатель (trigger-based): LED загорается сам при включении кондиционера,
-# гаснет при выключении, а turn_on/turn_off шлют toggle, только если состояние другое.
+# гаснет при выключении, а turn_on/turn_off ставят команду в очередь script.ac_led_set (packages/climate/acs.yaml):
+# toggle уходит, только если состояние другое, и не чаще раза в 2 с, чтобы быстрые нажатия не терялись.
 # Используется в packages/climate/ (по одному на комнату); гасит LED ночью автоматизация на блюпринте ac_ir.yaml.
 blueprint:
   name: AC LED switch (IR toggle)
   description: >
     A switch for an AC display LED that can only be toggled by an IR command and has no feedback.
     The LED lights up by itself when the AC turns on and goes dark when it turns off, so the switch
-    follows the AC; turning it on or off sends the toggle command only when the state differs.
+    follows the AC; turning it on or off queues the toggle command in script.ac_led_set, which sends it
+    only when the state differs. Requires that script.
   domain: template
   author: Semyon Chetvertnyh
   homeassistant:
@@ -71,32 +73,26 @@ switch:
         {{ this.state == 'on' }}
       {% endif %}
     turn_on:
-      - if:
-          - condition: template
-            value_template: "{{ this.state == 'off' }}"
-        then:
-          - action: remote.send_command
-            target:
-              entity_id: !input remote
-            data:
-              device: !input device
-              command: !input command
-          - event: ac_led_set
-            event_data:
-              climate: !input climate
-              state: true
+      - action: script.turn_on
+        target:
+          entity_id: script.ac_led_set
+        data:
+          variables:
+            led: "{{ this.entity_id }}"
+            desired: true
+            climate: !input climate
+            remote: !input remote
+            device: !input device
+            command: !input command
     turn_off:
-      - if:
-          - condition: template
-            value_template: "{{ this.state == 'on' }}"
-        then:
-          - action: remote.send_command
-            target:
-              entity_id: !input remote
-            data:
-              device: !input device
-              command: !input command
-          - event: ac_led_set
-            event_data:
-              climate: !input climate
-              state: false
+      - action: script.turn_on
+        target:
+          entity_id: script.ac_led_set
+        data:
+          variables:
+            led: "{{ this.entity_id }}"
+            desired: false
+            climate: !input climate
+            remote: !input remote
+            device: !input device
+            command: !input command

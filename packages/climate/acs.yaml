@@ -301,6 +301,31 @@ template:
         device: living_room_ac
         command: "b64:JgDKAJGNFDMUDxQzFDIUMxQPFA8UMxQPFDMUDxQPFBATMxQyFQ8UMhQzFDIVMhQPFDMUDxQzFA8UDxQPFBAUMhQQFDIUDxQQFA8UDxQPFTIUDxQQFDIUMxQyFDMUMhQQFDIUMxQPFKiTjRUyFA8UMxQyFTIUDxQQFDIUDxQzFA8UDxQQFDIUMxQPFDMUMhQzFDIUEBQyFA8UMxQPFBAUDxQPFDMUDxQyFBAUDxQPFBAUDxQyFBAUDxQyFDMUMhUyFDIVDxQyFDMUDxQADQU="
 
+script:
+  # Очередь ИК-команд LED (вызывает блюпринт ac_led.yaml): нажатия выполняются по одному с паузой 2 с,
+  # лишние (LED уже в нужном состоянии) пропускаются. Без неё быстрые нажатия терялись и состояние расходилось.
+  ac_led_set:
+    alias: "AC LED: set"
+    icon: mdi:led-on
+    description: Отправляет ИК-команду LED кондиционера, если состояние другое, и сообщает его переключателю.
+    mode: queued
+    max: 10
+    sequence:
+      - condition: template
+        value_template: "{{ states(led) == ('off' if desired else 'on') }}"
+      - action: remote.send_command
+        target:
+          entity_id: "{{ remote }}"
+        data:
+          device: "{{ device }}"
+          command: "{{ command }}"
+      - event: ac_led_set
+        event_data:
+          climate: "{{ climate }}"
+          state: "{{ desired }}"
+      - delay:
+          seconds: 2
+
 automation:
   # Вся логика кондиционера в спальне Семёна - одна автоматизация (объединены "AC - Follow Me" и "AC LED - Sleep"):
   # Follow Me через ИК и LED, пока Семён спит.
