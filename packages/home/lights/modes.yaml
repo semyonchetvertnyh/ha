@@ -221,8 +221,10 @@ automation:
         mode_delay: 9
 
   # Ночной режим AL по зонам - зеркалит датчики сна (packages/sleep.yaml):
-  #   Home (общие зоны) и Bathroom - пока спят все, кто дома (residents_asleep);
+  #   Bathroom - пока спят все, кто дома (residents_asleep);
   #   Iryna's Bedroom - пока спит Ира (iryna_asleep).
+  # Экземпляр Home (общие зоны) удалён 23.12.2026: кухня и гостиная теперь на
+  # сценах Hue (выше), ночью там Night-time.
   # Ванная: Bathroom-экземпляр ярче остальных (min_brightness 50%, закат +2 ч) для вечернего купания Каи;
   #   30.10 "пока спит хоть кто-то" делало ванную тёмной в 20:30, поэтому тоже по residents_asleep.
   # Заменяет старую UI-автоматизацию "Adaptive Lighting Sleep Mode" (по night/morning).
@@ -263,7 +265,6 @@ automation:
               - action: switch.turn_on
                 target:
                   entity_id:
-                    - switch.adaptive_lighting_sleep_mode
                     - switch.adaptive_lighting_bathroom_sleep_mode
           - if:
               - condition: state
@@ -273,7 +274,6 @@ automation:
               - action: switch.turn_off
                 target:
                   entity_id:
-                    - switch.adaptive_lighting_sleep_mode
                     - switch.adaptive_lighting_bathroom_sleep_mode
           - if:
               - condition: state
@@ -313,7 +313,6 @@ automation:
               - action: switch.turn_on
                 target:
                   entity_id:
-                    - switch.adaptive_lighting_sleep_mode
                     - switch.adaptive_lighting_bathroom_sleep_mode
               - if:
                   - condition: state
@@ -330,7 +329,6 @@ automation:
               - action: switch.turn_off
                 target:
                   entity_id:
-                    - switch.adaptive_lighting_sleep_mode
                     - switch.adaptive_lighting_bathroom_sleep_mode
           - conditions:
               - condition: trigger
