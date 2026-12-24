@@ -1,7 +1,8 @@
 # packages/home/lights/modes.yaml
 #
 # Каким свет должен быть сейчас: режим -> сцена Hue (спальня Семёна с 16.12.2026,
-# кухня и две зоны гостиной с 23.12.2026). Ночной режим Adaptive Lighting для
+# кухня и две зоны гостиной с 23.12.2026, акцентные лампы гостиной с 24.12.2026).
+# Ночной режим Adaptive Lighting для
 # ванной и спальни Иры - в adaptive_lighting.yaml.
 # Схема: Notion "Свет Hue: плавность как у нативного".
 # HA решает, КАКАЯ сцена и КОГДА; саму сцену и плавный переход делает мост Hue.
@@ -202,3 +203,24 @@ automation:
         auto_scene: scene.living_room_tv_area_auto
         auto_scene_id: ac7b2fe2-002b-4dd2-a1a3-8b00160fd3d8
         mode_delay: 9
+
+  # Акцентные лампы гостиной (с 24.12.2026): Spotlight, TV Glow и пеленальный
+  # столик - своя зона Hue "Accent". Лампы остаются в комнате Living Room.
+  - alias: Scenes - Living Room Accent
+    id: scenes_living_room_accent
+    description: >-
+      Держит сцену Auto акцентных ламп гостиной (Spotlight, TV Glow, пеленальный
+      столик) равной сцене режима общих зон. Источник - сцены комнаты Living
+      Room. Переливы включает флаг auto_dynamic на самой сцене Auto, блюпринт
+      его не трогает.
+    use_blueprint:
+      path: semyonchetvertnyh/hue_mode_scene.yaml
+      input:
+        # Режим и id сцен те же, что у зоны ТВ, отдельный датчик не нужен
+        mode_sensor: sensor.living_room_tv_area_light_mode
+        room_light: light.living_room_accent
+        scene_select: select.living_room_accent_scene
+        parent_scene_select: select.living_room_scene
+        auto_scene: scene.living_room_accent_auto
+        auto_scene_id: 1b0d91f1-670f-4bf1-a602-947a88808811
+        mode_delay: 12

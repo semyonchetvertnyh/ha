@@ -69,7 +69,8 @@ automation:
   # --- Гостиная и кухня ---
 
   # Четыре клавиши: 1 - обеденная зона, 2 - кухня (комната Hue: стол и столешница,
-  # без потолочного Downlight), 3 - зона ТВ, 4 - Spotlight и TV Glow вместе.
+  # без потолочного Downlight), 3 - зона ТВ, 4 - фон гостиной (зона Accent:
+  # Spotlight, TV Glow, пеленальный столик).
   # 21.12.2026 убраны выключенные триггеры и ветка с погодой для панели Aqara.
   # С 23.12.2026 клавиши 1-3 включают сцену Auto зоны (сцена режима, modes.yaml),
   # а не "как было"; горящую зону выключают.
@@ -156,9 +157,10 @@ automation:
               - condition: trigger
                 id: single_button_4
             sequence:
-              # Пара переключается вместе: обе выключены - включить обе,
-              # горит хотя бы одна - выключить обе (light.toggle по списку
-              # переключал бы каждую отдельно и мог их рассинхронить).
+              # Фон гостиной, зона Hue "Accent" (с 24.12.2026). Смотрим на пару,
+              # а не на зону: при одном горящем столике клавиша включает фон,
+              # а не гасит столик. Обе выключены - сцена Auto зоны (все три
+              # лампы), горит хотя бы одна - выключить всю зону.
               - if:
                   - condition: state
                     entity_id:
@@ -166,17 +168,13 @@ automation:
                       - light.living_room_tv_glow
                     state: "off"
                 then:
-                  - action: light.turn_on
+                  - action: hue.activate_scene
                     target:
-                      entity_id:
-                        - light.living_room_spotlight
-                        - light.living_room_tv_glow
+                      entity_id: scene.living_room_accent_auto
                 else:
                   - action: light.turn_off
                     target:
-                      entity_id:
-                        - light.living_room_spotlight
-                        - light.living_room_tv_glow
+                      entity_id: light.living_room_accent
     mode: parallel
     max: 10
 
@@ -205,9 +203,31 @@ automation:
               - condition: trigger
                 id: single
             sequence:
-              - action: light.toggle
-                target:
-                  entity_id: light.living_room_changing_table
+              # Столик входит в зону фона "Accent" (с 24.12.2026)
+              - choose:
+                  - alias: Столик горит - погасить
+                    conditions:
+                      - condition: state
+                        entity_id: light.living_room_changing_table
+                        state: "on"
+                    sequence:
+                      - action: light.turn_off
+                        target:
+                          entity_id: light.living_room_changing_table
+                  - alias: Фон горит без столика - вернуть столик в фон сценой Auto
+                    conditions:
+                      - condition: state
+                        entity_id: light.living_room_accent
+                        state: "on"
+                    sequence:
+                      - action: hue.activate_scene
+                        target:
+                          entity_id: scene.living_room_accent_auto
+                default:
+                  # Один столик, в виде режима: он записан в лампу заранее
+                  - action: light.turn_on
+                    target:
+                      entity_id: light.living_room_changing_table
           - conditions:
               - condition: trigger
                 id: double

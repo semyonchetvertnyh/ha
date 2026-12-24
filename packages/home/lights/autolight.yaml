@@ -14,6 +14,11 @@ input_select:
     icon: mdi:lightbulb-auto
     options: [idle, auto, blocked]
 
+  living_room_accent_lights:
+    name: "Living Room Accent Lights"
+    icon: mdi:lightbulb-auto
+    options: [idle, auto, blocked]
+
   irynas_bedroom_lights:
     name: "Iryna’s Bedroom Lights"
     icon: mdi:lightbulb-auto
@@ -62,6 +67,7 @@ automation:
         dark_auto_helpers:
           - input_select.living_room_dining_area_lights
           - input_select.living_room_tv_area_lights
+          - input_select.living_room_accent_lights
         # delay_off kitchen_bright (2 мин) + запас. Поднимешь delay_off - подними и это
         dark_guard_window:
           minutes: 5
@@ -97,6 +103,7 @@ automation:
         dark_auto_helpers:
           - input_select.living_room_tv_area_lights
           - input_select.kitchen_lights
+          - input_select.living_room_accent_lights
         # delay_off living_room_bright (5 мин) + запас. Поднимешь delay_off - подними и это
         dark_guard_window:
           minutes: 8
@@ -130,9 +137,49 @@ automation:
         dark_auto_helpers:
           - input_select.living_room_dining_area_lights
           - input_select.kitchen_lights
+          - input_select.living_room_accent_lights
         # delay_off living_room_bright (5 мин) + запас. Поднимешь delay_off - подними и это
         dark_guard_window:
           minutes: 8
+
+  # Фон гостиной (с 24.12.2026): Spotlight, TV Glow и пеленальный столик, зона
+  # Hue "Accent". Загорается вместе с потолком, гаснет позже него.
+  - alias: Lights - Living Room Accent
+    id: lights_living_room_accent
+    use_blueprint:
+      path: semyonchetvertnyh/lights_presence.yaml
+      input:
+        allowed_sensor: binary_sensor.lights_allowed
+        # Фон всей гостиной: обеденная зона или зона ТВ
+        presence_entity: binary_sensor.living_room_occupancy
+        light_target:
+          - light.living_room_accent
+        on_scene: scene.living_room_accent_auto
+        state_helper: input_select.living_room_accent_lights
+        dark_sensor: binary_sensor.living_room_bright
+        # Ночью фон сам не зажигаем - светит кухня (Lights - Kitchen)
+        block_entities:
+          - binary_sensor.residents_asleep
+        # Стемнело при человеке. Тот же люксметр, что у зон гостиной.
+        dark_guard_sources:
+          - light.living_room_dining_area
+          - light.living_room_tv_area
+          - light.kitchen_dining_table
+          - light.kitchen_countertop
+          - light.kitchen_ceiling
+          - cover.living_room_shade
+          - cover.living_room_shade_left
+          - cover.living_room_shade_right
+        dark_auto_helpers:
+          - input_select.living_room_dining_area_lights
+          - input_select.living_room_tv_area_lights
+          - input_select.kitchen_lights
+        # delay_off living_room_bright (5 мин) + запас. Поднимешь delay_off - подними и это
+        dark_guard_window:
+          minutes: 8
+        # Фон гаснет позже потолка (10 мин), но раньше предохранителя (30 мин)
+        absence_timeout:
+          minutes: 20
 
   - alias: Lights - Iryna’s Bedroom
     id: lights_irynas_bedroom
