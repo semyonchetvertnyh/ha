@@ -1,0 +1,74 @@
+# packages/appliances/living_room_switch.yaml
+#
+# Панель Aqara Display Switch V1 в гостиной (в Zigbee2MQTT - "Living Room Switch").
+# Здесь то, что панель показывает на экране. Клавиши панели живут рядом со светом:
+# packages/home/lights/controls.yaml, автоматизация "Switch - Living Room".
+
+automation:
+  # Погода на заставке панели. Панель сама погоду не знает: без этой автоматизации
+  # она показывает последнее, что ей прислали. Шлём состояние и температуру при
+  # каждом обновлении прогноза (примерно раз в час), после старта HA и когда
+  # панель возвращается в сеть. Два значения уходят отдельными сообщениями с
+  # паузой: если отправить их разом, панель теряет второе.
+  - id: living_room_switch_display
+    alias: Living Room Switch Display
+    description: Держит свежую погоду (состояние и температуру на улице) на заставке
+      панели в гостиной. Источник - weather.forecast_home.
+    triggers:
+      - trigger: state
+        entity_id: weather.forecast_home
+      - trigger: state
+        entity_id: select.living_room_switch_weather_condition
+        from: unavailable
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: weather.forecast_home
+            state:
+              - unavailable
+              - unknown
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: select.living_room_switch_weather_condition
+            state: unavailable
+    actions:
+      - variables:
+          # Слова Home Assistant -> слова панели. У панели нет грозы и ночной
+          # "переменной облачности", поэтому гроза показывается как ливень.
+          panel_condition: >-
+            {{ {
+              'sunny': 'sunny',
+              'clear-night': 'clear',
+              'partlycloudy': 'partly_cloudy',
+              'cloudy': 'cloudy',
+              'fog': 'foggy',
+              'rainy': 'moderate_rain',
+              'pouring': 'storm',
+              'lightning': 'storm',
+              'lightning-rainy': 'storm',
+              'hail': 'sleet',
+              'snowy': 'moderate_snow',
+              'snowy-rainy': 'sleet',
+              'windy': 'windy',
+              'windy-variant': 'windy',
+            }.get(states('weather.forecast_home'), 'unknown') }}
+          panel_temperature: >-
+            {{ state_attr('weather.forecast_home', 'temperature') | float(0) | round(0) }}
+      - action: select.select_option
+        target:
+          entity_id: select.living_room_switch_weather_condition
+        data:
+          option: "{{ panel_condition }}"
+      - delay:
+          seconds: 1
+      - action: number.set_value
+        target:
+          entity_id: number.living_room_switch_weather_temperature
+        data:
+          value: "{{ panel_temperature }}"
+    # Новое обновление прогноза отменяет недосланное старое
+    mode: restart
