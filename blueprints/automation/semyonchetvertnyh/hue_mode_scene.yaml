@@ -8,6 +8,10 @@ blueprint:
       keeps its own set of lamps, so the Auto of a zone can follow a scene of
       the whole room. If Auto is what is lit, the room moves to the new look
       with a slow transition.
+    - Auto with moving colors (auto_dynamic on the bridge): single-color lamps
+      jump to a new look while the colors move, so the transition runs without
+      movement. It starts again once the transition is over, unless the light
+      was dimmed by hand meanwhile.
     - Room is off (on a mode change, and 2 s after every turn-off): Auto is
       written into each lamp without turning it on. Any plain turn-on then
       comes up in the mode's look in one step.
@@ -101,6 +105,14 @@ triggers:
     not_from: ["unavailable", "unknown"]
     not_to: ["unavailable", "unknown"]
     id: mode
+  # The transition that the mode change started is over
+  - trigger: state
+    entity_id: !input mode_sensor
+    not_from: ["unavailable", "unknown"]
+    not_to: ["unavailable", "unknown"]
+    for:
+      seconds: !input transition
+    id: settled
   - trigger: state
     entity_id: !input room_light
     from: "off"
@@ -143,6 +155,34 @@ actions:
           - condition: >
               {{ not parent_scene_select
                  or states(parent_scene_select) in ['unknown', 'unavailable'] }}
+          - action: hue.activate_scene
+            target:
+              entity_id: "{{ auto_scene }}"
+      - alias: Transition is over - let the colors move again
+        conditions: "{{ kind == 'settled' }}"
+        sequence:
+          # The transition itself started mode_delay after the mode change
+          - delay:
+              seconds: "{{ mode_delay + 5 }}"
+          - condition: >
+              {{ is_state(room_light, 'on')
+                 and is_state(scene_select, state_attr(auto_scene, 'name')) }}
+          - action: rest_command.hue_api_get
+            data:
+              path: "scene/{{ auto_scene_id }}"
+            response_variable: auto
+          - condition: "{{ auto.status == 200 }}"
+          # Static: the colors do not move yet. A room turned off and on during
+          # the transition already has them moving.
+          - condition: >
+              {{ auto.content.data[0].auto_dynamic
+                 and auto.content.data[0].status.active == 'static' }}
+          # Dimmed by hand: recalling the scene would undo that
+          - condition: >
+              {% set want = auto.content.data[0].actions
+                 | map(attribute='action.dimming.brightness') | average %}
+              {% set now_pct = state_attr(room_light, 'brightness') | float(0) / 2.55 %}
+              {{ (now_pct - want) | abs < 3 }}
           - action: hue.activate_scene
             target:
               entity_id: "{{ auto_scene }}"
@@ -193,13 +233,17 @@ actions:
                     speed: "{{ src.speed }}"
               # Rewriting does not touch the lamps, it only makes the scene
               # inactive. Recall it again to move the room to the new look.
+              # Static recall: hue.activate_scene would start the colors moving
+              # on an auto_dynamic scene, and then lamps skip the transition.
               - if: "{{ following }}"
                 then:
-                  - action: hue.activate_scene
-                    target:
-                      entity_id: "{{ auto_scene }}"
+                  - action: rest_command.hue_api_put
                     data:
-                      transition: "{{ transition }}"
+                      path: "scene/{{ auto_scene_id }}"
+                      payload:
+                        recall:
+                          action: static
+                          duration: "{{ (transition * 1000) | int }}"
       - alias: Room is off - write Auto into the lamps without turning them on
         if: "{{ is_state(room_light, 'off') }}"
         then:
