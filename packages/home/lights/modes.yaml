@@ -181,6 +181,8 @@ automation:
         mode_sensor: sensor.living_room_dining_area_light_mode
         room_light: light.living_room_dining_area
         scene_select: select.living_room_dining_area_scene
+        # сцена на всю комнату Living Room - ручной выбор, Auto зоны её не затирает
+        parent_scene_select: select.living_room_scene
         auto_scene: scene.living_room_dining_area_auto
         auto_scene_id: 15fdcbb5-f437-43a3-9c7b-19f316dcf857
         mode_delay: 6
@@ -196,6 +198,7 @@ automation:
         mode_sensor: sensor.living_room_tv_area_light_mode
         room_light: light.living_room_tv_area
         scene_select: select.living_room_tv_area_scene
+        parent_scene_select: select.living_room_scene
         auto_scene: scene.living_room_tv_area_auto
         auto_scene_id: ac7b2fe2-002b-4dd2-a1a3-8b00160fd3d8
         mode_delay: 9

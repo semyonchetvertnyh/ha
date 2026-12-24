@@ -4,7 +4,7 @@
 #
 #   morning       утро            с 06:00 или с восхода, если он раньше
 #   day           день            с солнечного полудня
-#   evening       вечер           с заката
+#   evening       вечер           с заката, но не позже 19:00
 #   late_evening  поздний вечер   с 19:00, но не раньше заката
 #   night         ночь            с 20:30 до утра
 #
@@ -13,8 +13,10 @@
 # Это не про сон: спит ли кто-то, говорят датчики сна (packages/sleep.yaml).
 # night - время суток, asleep - сон: режим комнаты = asleep, если её житель
 # спит, иначе время суток (packages/home/lights/modes.yaml).
-# Если закат позже 19:00 (с апреля по сентябрь), вечер пропускается: день ->
-# поздний вечер; если позже 20:30 - сразу ночь (на Кипре такого не бывает).
+# Если закат позже 19:00 (с апреля по сентябрь), вечер начинается в 19:00 по
+# часам и идёт до заката, поздний вечер - с заката (с 24.12.2026; до этого вечер
+# пропускался: день -> сразу поздний вечер, свет падал со 100% на 45%).
+# Ночь с 20:30 при любом солнце (на Кипре закат всегда раньше).
 # Схема и решения: Notion "Фазы суток". Слова выбрал Семён 23.12.2026; границы
 # в тот же вечер сдвинуты на час раньше (было 20:00 и 21:30): в 21:00 Sleepy
 # уже комфортнее Unwind, а переход между сценами идёт 30 минут.
@@ -49,12 +51,18 @@ template:
           {% set t = now().strftime('%H:%M') %}
           {% set sun_down = is_state('sun.sun', 'below_horizon') %}
           {% set rising = state_attr('sun.sun', 'rising') %}
-          {% if sun_down and (t >= '12:00' or t < morning_latest) %}
-            {{ 'night' if t >= night_from or t < morning_latest
-               else 'late_evening' if t >= late_evening_from
-               else 'evening' }}
+          {% if t >= night_from or (sun_down and t < morning_latest) %}
+            night
+          {% elif t >= late_evening_from %}
+            {{ 'late_evening' if sun_down else 'evening' }}
+          {% elif sun_down and t >= '12:00' %}
+            evening
           {% elif rising or (rising is none and t < '12:00') %}
             morning
           {% else %}
             day
           {% endif %}
+        # Границы наружу: их читает таблица на экране "Свет"
+        attributes:
+          late_evening_from: "{{ late_evening_from }}"
+          night_from: "{{ night_from }}"

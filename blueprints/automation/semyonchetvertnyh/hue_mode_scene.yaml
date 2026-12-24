@@ -13,7 +13,9 @@ blueprint:
       comes up in the mode's look in one step.
     - Whole room turned on without a scene: Auto is recalled so the room keeps
       following the mode. The lamps already hold these values, so nothing
-      visibly changes. A single lamp turned on by itself is left alone.
+      visibly changes. A single lamp turned on by itself is left alone. A zone
+      that names the scene select of its parent room does not recall Auto
+      while a scene of the whole room is lit.
 
     Needs rest_command.hue_api_get and rest_command.hue_api_put
     (packages/home/lights/hue_bridge.yaml).
@@ -38,6 +40,17 @@ blueprint:
     scene_select:
       name: Scene select of the room
       description: The Hue select that shows which scene is lit.
+      selector:
+        entity:
+          filter:
+            - domain: select
+              integration: hue
+    parent_scene_select:
+      name: Scene select of the parent room
+      description: >-
+        Only for a zone inside a bigger Hue room. While this select names a
+        scene, a scene of the whole room is lit and Auto is not recalled.
+      default: ""
       selector:
         entity:
           filter:
@@ -103,6 +116,7 @@ variables:
   mode_sensor: !input mode_sensor
   room_light: !input room_light
   scene_select: !input scene_select
+  parent_scene_select: !input parent_scene_select
   auto_scene: !input auto_scene
   auto_scene_id: !input auto_scene_id
   transition: !input transition
@@ -124,6 +138,11 @@ actions:
           # A scene from a Hue button, the app, the knob or the presence
           # automation reaches HA before "light on", so no scene = plain on
           - condition: "{{ is_state(scene_select, 'unknown') }}"
+          # A scene of the whole parent room leaves the zone's select unknown
+          # too. It is a manual choice: do not put Auto over the zone's lamps
+          - condition: >
+              {{ not parent_scene_select
+                 or states(parent_scene_select) in ['unknown', 'unavailable'] }}
           - action: hue.activate_scene
             target:
               entity_id: "{{ auto_scene }}"
