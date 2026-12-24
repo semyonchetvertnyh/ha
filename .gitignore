@@ -14,6 +14,7 @@
 !/blueprints/
 !/themes/
 !/custom_templates/
+!/custom_sentences/
 
 # Сознательно НЕ в репо:
 #   secrets.yaml            - пароли и ключи

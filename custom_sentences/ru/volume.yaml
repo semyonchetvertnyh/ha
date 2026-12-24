@@ -1,0 +1,20 @@
+# "Громкость 30" и "выключи звук" без названия плеера: только колонки и ТВ комнаты.
+# Встроенные фразы применили бы это и к голосу Джарвиса (Sat1). Действия - intent_script
+# в packages/assist.yaml. Работает в любой комнате, где стоит Sat1.
+language: ru
+intents:
+  RoomSetVolume:
+    data:
+      - sentences:
+          - "[<numeric_value_set>] (громкость|уровень звука) [на ]{volume:volume_level}[[ ]%| процентов]"
+        requires_context:
+          area:
+            slot: true
+  RoomMute:
+    data:
+      - sentences:
+          - "(выключи|отключи|убери) звук"
+          - "без звука"
+        requires_context:
+          area:
+            slot: true
