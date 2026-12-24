@@ -257,11 +257,11 @@ homekit:
 
       # Switches
       switch.semyons_bedroom_ac_led:
-        name: Semyon’s Bedroom AC
+        name: Semyon’s Bedroom AC LED
       switch.irynas_bedroom_ac_led:
-        name: Iryna’s Bedroom AC
+        name: Iryna’s Bedroom AC LED
       switch.living_room_ac_led:
-        name: Living Room AC
+        name: Living Room AC LED
 
   - name: HA Building Entrance
     port: 21065

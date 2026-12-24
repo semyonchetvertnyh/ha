@@ -440,6 +440,46 @@ script:
         default:
           - set_conversation_response: "Movie, TV show or cartoon is not found on Plex."
 
+# Фразы - custom_sentences/ru/volume.yaml. Плееры комнаты, где стоит Sat1, кроме самого Sat1:
+# играющие, а если ничего не играет - все включённые.
+# platforms: assist_satellite в Assist не выставлен, поэтому Gemini не видит эти интенты
+# как инструменты (у него есть встроенные). На фразы это не влияет.
+intent_script:
+
+  RoomSetVolume:
+    platforms: [assist_satellite]
+    action:
+      - variables: &room_players
+          available: >-
+            {{ area_entities(area) | select('match', 'media_player\.')
+               | reject('in', integration_entities('esphome') + integration_entities('plex'))
+               | reject('is_state', ['unavailable', 'unknown', 'off', 'standby']) | list }}
+          playing: "{{ available | select('is_state', 'playing') | list }}"
+          players: "{{ playing or available }}"
+      - condition: template
+        value_template: "{{ players | count > 0 }}"
+      - action: media_player.volume_set
+        target:
+          entity_id: "{{ players }}"
+        data:
+          volume_level: "{{ volume_level | float / 100 }}"
+    speech:
+      text: "Громкость {{ volume_level | int }}%"
+
+  RoomMute:
+    platforms: [assist_satellite]
+    action:
+      - variables: *room_players
+      - condition: template
+        value_template: "{{ players | count > 0 }}"
+      - action: media_player.volume_mute
+        target:
+          entity_id: "{{ players }}"
+        data:
+          is_volume_muted: true
+    speech:
+      text: "Выключил звук"
+
 rest_command:
   plex_find_media:
     url: "http://192.168.4.34:32400/search?query={{ query }}"
