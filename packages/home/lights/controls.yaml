@@ -273,8 +273,8 @@ automation:
 
   # --- Прихожая ---
 
-  # Двойное нажатие левой клавиши - "ухожу": отпереть дверь, сцена Leave Home,
-  # через 30 с погасить прихожую.
+  # Двойное нажатие левой клавиши - "ухожу": в темноте зажечь прихожую (с 25.12.2026),
+  # отпереть дверь, сцена Leave Home, через 30 с погасить прихожую.
   - id: '1761750561648'
     alias: Switch - Entryway
     description: ''
@@ -288,6 +288,16 @@ automation:
         value_template: "{{ trigger.to_state.attributes.event_type == 'double_left' }}"
     actions:
       - parallel:
+          # Двойное нажатие щёлкает реле туда-обратно, и лампа остаётся
+          # выключенной. В темноте включаем её, чтобы было видно до двери.
+          - if:
+              - condition: state
+                entity_id: binary_sensor.outdoor_bright
+                state: "off"
+            then:
+              - action: light.turn_on
+                target:
+                  entity_id: light.entryway
           - action: lock.unlock
             metadata: {}
             data: {}
