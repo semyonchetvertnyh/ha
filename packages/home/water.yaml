@@ -41,6 +41,7 @@ automation:
     id: "1762005091052"
     description: >-
       Включает нагрев воды в прохладную погоду: утром, если кто-то дома,
+      в 18:00 к купанию Каи (если дома или уехали меньше 4 часов назад)
       и когда едем домой после долгого отсутствия (ближе 5 км).
       Выключается нагрев сам - автоматизацией "Water Heater".
     mode: single
@@ -49,6 +50,10 @@ automation:
         event: sunrise
         offset: "00:15:00"
         id: morning
+      # Каю купаем около 20:00, нагрев занимает до 2 часов
+      - trigger: time
+        at: "18:00:00"
+        id: bath
       - alias: Едем домой - ближе 5 км
         trigger: numeric_state
         entity_id: sensor.home_nearest_distance
@@ -70,6 +75,18 @@ automation:
               - condition: numeric_state
                 entity_id: zone.home
                 above: 0
+          - alias: К купанию - дома или уехали меньше 4 часов назад
+            condition: and
+            conditions:
+              - condition: trigger
+                id: bath
+              - condition: not
+                conditions:
+                  - condition: state
+                    entity_id: zone.home
+                    state: "0"
+                    for:
+                      hours: 4
           - alias: Едем домой, дома никого больше 4 часов
             condition: and
             conditions:
