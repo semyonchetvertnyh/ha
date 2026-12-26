@@ -1,0 +1,85 @@
+# Сравнение прогнозов ECMWF (weather.kolossi_ecmwf) и Met.no (weather.forecast_home).
+# Каждый вечер в 21:00 запоминаем прогноз на завтра от обоих, а факт берём с METAR
+# Акротири (packages/climate/metar.yaml). Все числа с state_class measurement,
+# поэтому HA хранит их в долгосрочной статистике без срока, и через 6 недель их можно
+# сравнить. 21:00 - время снимка данных, а не логика дома, поэтому правило
+# "без ручного времени" здесь не нарушается.
+
+template:
+  - triggers:
+      - trigger: time
+        at: "21:00:00"
+    actions:
+      - action: weather.get_forecasts
+        target:
+          entity_id:
+            - weather.kolossi_ecmwf
+            - weather.forecast_home
+        data:
+          type: daily
+        response_variable: f
+    variables:
+      tomorrow: "{{ (now() + timedelta(days=1)).date() | string }}"
+      ecmwf: >
+        {{ f['weather.kolossi_ecmwf'].forecast
+           | selectattr('datetime', 'search', tomorrow) | first | default({}) }}
+      metno: >
+        {{ f['weather.forecast_home'].forecast
+           | selectattr('datetime', 'search', tomorrow) | first | default({}) }}
+    sensor:
+      - name: Forecast Tomorrow Max ECMWF
+        unique_id: forecast_tomorrow_max_ecmwf
+        unit_of_measurement: °C
+        device_class: temperature
+        state_class: measurement
+        state: "{{ ecmwf.temperature | default(none) }}"
+      - name: Forecast Tomorrow Max Met.no
+        unique_id: forecast_tomorrow_max_metno
+        unit_of_measurement: °C
+        device_class: temperature
+        state_class: measurement
+        state: "{{ metno.temperature | default(none) }}"
+      - name: Forecast Tomorrow Min ECMWF
+        unique_id: forecast_tomorrow_min_ecmwf
+        unit_of_measurement: °C
+        device_class: temperature
+        state_class: measurement
+        state: "{{ ecmwf.templow | default(none) }}"
+      - name: Forecast Tomorrow Min Met.no
+        unique_id: forecast_tomorrow_min_metno
+        unit_of_measurement: °C
+        device_class: temperature
+        state_class: measurement
+        state: "{{ metno.templow | default(none) }}"
+      - name: Forecast Tomorrow Rain ECMWF
+        unique_id: forecast_tomorrow_rain_ecmwf
+        unit_of_measurement: mm
+        device_class: precipitation
+        state_class: measurement
+        state: "{{ ecmwf.precipitation | default(none) }}"
+      - name: Forecast Tomorrow Rain Met.no
+        unique_id: forecast_tomorrow_rain_metno
+        unit_of_measurement: mm
+        device_class: precipitation
+        state_class: measurement
+        state: "{{ metno.precipitation | default(none) }}"
+      - name: Forecast Tomorrow Rain Probability ECMWF
+        unique_id: forecast_tomorrow_rain_probability_ecmwf
+        unit_of_measurement: "%"
+        state_class: measurement
+        state: "{{ ecmwf.precipitation_probability | default(none) }}"
+
+  # Факт: был ли сегодня дождь в Акротири (1 - был, 0 - не было). Сбрасывается в полночь.
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.akrotiri_raining
+        to: "on"
+        id: rain
+      - trigger: time
+        at: "00:00:00"
+        id: reset
+    sensor:
+      - name: Akrotiri Rain Today
+        unique_id: akrotiri_rain_today
+        state_class: measurement
+        state: "{{ 0 if trigger.id == 'reset' else 1 }}"

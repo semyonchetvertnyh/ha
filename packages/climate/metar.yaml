@@ -1,0 +1,66 @@
+# METAR аэродрома Акротири (LCRA, ~12 км от дома, у моря). Бесплатно, без ключа.
+# Фактическая погода для сравнения прогнозов (weather_comparison.yaml).
+
+rest:
+  - resource: https://aviationweather.gov/api/data/metar
+    scan_interval: 600
+    params:
+      ids: LCRA
+      format: json
+    sensor:
+      - name: Akrotiri METAR
+        unique_id: akrotiri_metar
+        icon: mdi:airport
+        value_template: "{{ value_json[0].rawOb }}"
+        json_attributes_path: "$[0]"
+        json_attributes:
+          - reportTime
+          - temp
+          - dewp
+          - wdir
+          - wspd
+          - wgst
+          - altim
+          - wxString
+          - cover
+
+template:
+  - sensor:
+      - name: Akrotiri Temperature
+        unique_id: akrotiri_temperature
+        unit_of_measurement: °C
+        device_class: temperature
+        state_class: measurement
+        state: "{{ state_attr('sensor.akrotiri_metar', 'temp') }}"
+        availability: "{{ state_attr('sensor.akrotiri_metar', 'temp') is number }}"
+
+      - name: Akrotiri Humidity
+        unique_id: akrotiri_humidity
+        unit_of_measurement: "%"
+        device_class: humidity
+        state_class: measurement
+        # из температуры и точки росы (формула Магнуса)
+        state: >
+          {% set t = state_attr('sensor.akrotiri_metar', 'temp') | float %}
+          {% set d = state_attr('sensor.akrotiri_metar', 'dewp') | float %}
+          {{ (100 * e ** (17.625 * d / (243.04 + d)) / e ** (17.625 * t / (243.04 + t))) | round(0) }}
+        availability: >
+          {{ state_attr('sensor.akrotiri_metar', 'temp') is number
+             and state_attr('sensor.akrotiri_metar', 'dewp') is number }}
+
+      - name: Akrotiri Wind Speed
+        unique_id: akrotiri_wind_speed
+        unit_of_measurement: km/h
+        device_class: wind_speed
+        state_class: measurement
+        state: "{{ (state_attr('sensor.akrotiri_metar', 'wspd') | float * 1.852) | round(1) }}"
+        availability: "{{ state_attr('sensor.akrotiri_metar', 'wspd') is number }}"
+
+  - binary_sensor:
+      - name: Akrotiri Raining
+        unique_id: akrotiri_raining
+        device_class: moisture
+        # осадки в METAR: RA дождь, DZ морось, SH ливень, TS гроза
+        state: >
+          {% set wx = state_attr('sensor.akrotiri_metar', 'wxString') or '' %}
+          {{ wx | regex_search('RA|DZ|SH|TS') }}
