@@ -1,0 +1,15 @@
+{# Код погоды WMO (Open-Meteo) -> состояние погоды HA #}
+{% macro wmo_condition(code, is_day) -%}
+{%- set code = code | int(-1) -%}
+{%- if code == 0 -%}{{ 'sunny' if is_day | int(1) == 1 else 'clear-night' }}
+{%- elif code in [1, 2] -%}partlycloudy
+{%- elif code == 3 -%}cloudy
+{%- elif code in [45, 48] -%}fog
+{%- elif code in [51, 53, 55, 56, 57, 61, 63, 80, 81] -%}rainy
+{%- elif code in [65, 82] -%}pouring
+{%- elif code in [66, 67] -%}snowy-rainy
+{%- elif code in [71, 73, 75, 77, 85, 86] -%}snowy
+{%- elif code in [95, 96, 99] -%}lightning-rainy
+{%- else -%}exceptional
+{%- endif -%}
+{%- endmacro %}

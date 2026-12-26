@@ -1,0 +1,110 @@
+# Погода дома по ECMWF IFS (Open-Meteo), с вероятностью осадков.
+# Прогноз раз в 15 мин и УФ раз в час: ~120 запросов в день при лимите 10 000.
+
+rest:
+  - resource: https://api.open-meteo.com/v1/forecast
+    scan_interval: 900
+    params:
+      latitude: "{{ state_attr('zone.home', 'latitude') | round(3) }}"
+      longitude: "{{ state_attr('zone.home', 'longitude') | round(3) }}"
+      models: ecmwf_ifs
+      timezone: Asia/Nicosia
+      forecast_days: 7
+      forecast_hours: 48
+      current: temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,weather_code,is_day,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m
+      hourly: temperature_2m,precipitation,precipitation_probability,weather_code,is_day,relative_humidity_2m,cloud_cover,wind_speed_10m,wind_direction_10m
+      daily: weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant
+    sensor:
+      - name: Kolossi Weather Data
+        unique_id: kolossi_weather_data
+        icon: mdi:weather-partly-cloudy
+        value_template: "{{ value_json.current.time }}"
+        json_attributes:
+          - current
+          - hourly
+          - daily
+
+  # В ECMWF IFS нет УФ-индекса: берём его отдельным запросом из модели по умолчанию.
+  - resource: https://api.open-meteo.com/v1/forecast
+    scan_interval: 3600
+    params:
+      latitude: "{{ state_attr('zone.home', 'latitude') | round(3) }}"
+      longitude: "{{ state_attr('zone.home', 'longitude') | round(3) }}"
+      timezone: Asia/Nicosia
+      forecast_days: 7
+      forecast_hours: 48
+      current: uv_index
+      hourly: uv_index
+      daily: uv_index_max
+    sensor:
+      - name: Kolossi UV Data
+        unique_id: kolossi_uv_data
+        icon: mdi:weather-sunny-alert
+        value_template: "{{ value_json.current.uv_index }}"
+        json_attributes:
+          - hourly
+          - daily
+
+template:
+  - weather:
+      - name: Kolossi ECMWF
+        unique_id: kolossi_ecmwf
+        availability: "{{ state_attr('sensor.kolossi_weather_data', 'current') is mapping }}"
+        temperature_unit: °C
+        pressure_unit: hPa
+        wind_speed_unit: km/h
+        precipitation_unit: mm
+        condition_template: >
+          {% from 'weather.jinja' import wmo_condition %}
+          {% set c = state_attr('sensor.kolossi_weather_data', 'current') %}
+          {{ wmo_condition(c.weather_code, c.is_day) }}
+        temperature_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').temperature_2m }}"
+        apparent_temperature_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').apparent_temperature }}"
+        dew_point_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').dew_point_2m }}"
+        humidity_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').relative_humidity_2m }}"
+        pressure_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').pressure_msl }}"
+        cloud_coverage_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').cloud_cover }}"
+        wind_speed_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').wind_speed_10m }}"
+        wind_bearing_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').wind_direction_10m }}"
+        uv_index_template: "{{ states('sensor.kolossi_uv_data') | float(0) }}"
+        forecast_hourly_template: >
+          {% from 'weather.jinja' import wmo_condition %}
+          {% set h = state_attr('sensor.kolossi_weather_data', 'hourly') %}
+          {% set u = state_attr('sensor.kolossi_uv_data', 'hourly') or {'time': []} %}
+          {% set ns = namespace(out=[]) %}
+          {% for t in h.time %}
+            {% set i = loop.index0 %}
+            {% set ns.out = ns.out + [{
+              'datetime': (t | as_datetime).replace(tzinfo=now().tzinfo).isoformat(),
+              'condition': wmo_condition(h.weather_code[i], h.is_day[i]) | trim,
+              'temperature': h.temperature_2m[i],
+              'precipitation': h.precipitation[i],
+              'precipitation_probability': h.precipitation_probability[i],
+              'humidity': h.relative_humidity_2m[i],
+              'cloud_coverage': h.cloud_cover[i],
+              'wind_speed': h.wind_speed_10m[i],
+              'wind_bearing': h.wind_direction_10m[i],
+              'uv_index': u.uv_index[u.time.index(t)] if t in u.time else none,
+            }] %}
+          {% endfor %}
+          {{ ns.out }}
+        forecast_daily_template: >
+          {% from 'weather.jinja' import wmo_condition %}
+          {% set d = state_attr('sensor.kolossi_weather_data', 'daily') %}
+          {% set u = state_attr('sensor.kolossi_uv_data', 'daily') or {'time': []} %}
+          {% set ns = namespace(out=[]) %}
+          {% for t in d.time %}
+            {% set i = loop.index0 %}
+            {% set ns.out = ns.out + [{
+              'datetime': ((t ~ 'T00:00') | as_datetime).replace(tzinfo=now().tzinfo).isoformat(),
+              'condition': wmo_condition(d.weather_code[i], 1) | trim,
+              'temperature': d.temperature_2m_max[i],
+              'templow': d.temperature_2m_min[i],
+              'precipitation': d.precipitation_sum[i],
+              'precipitation_probability': d.precipitation_probability_max[i],
+              'wind_speed': d.wind_speed_10m_max[i],
+              'wind_bearing': d.wind_direction_10m_dominant[i],
+              'uv_index': u.uv_index_max[u.time.index(t)] if t in u.time else none,
+            }] %}
+          {% endfor %}
+          {{ ns.out }}
