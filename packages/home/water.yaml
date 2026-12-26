@@ -111,7 +111,7 @@ automation:
                 value_template: >-
                   {{ now() - trigger.from_state.last_changed > timedelta(hours=4) }}
       - condition: numeric_state
-        entity_id: weather.forecast_home
+        entity_id: weather.kolossi_ecmwf
         attribute: temperature
         below: 22
     actions:

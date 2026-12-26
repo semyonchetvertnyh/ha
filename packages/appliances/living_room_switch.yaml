@@ -13,10 +13,10 @@ automation:
   - id: living_room_switch_display
     alias: Living Room Switch Display
     description: Держит свежую погоду (состояние и температуру на улице) на заставке
-      панели в гостиной. Источник - weather.forecast_home.
+      панели в гостиной. Источник - weather.kolossi_ecmwf.
     triggers:
       - trigger: state
-        entity_id: weather.forecast_home
+        entity_id: weather.kolossi_ecmwf
       - trigger: state
         entity_id: select.living_room_switch_weather_condition
         from: unavailable
@@ -26,7 +26,7 @@ automation:
       - condition: not
         conditions:
           - condition: state
-            entity_id: weather.forecast_home
+            entity_id: weather.kolossi_ecmwf
             state:
               - unavailable
               - unknown
@@ -55,9 +55,9 @@ automation:
               'snowy-rainy': 'sleet',
               'windy': 'windy',
               'windy-variant': 'windy',
-            }.get(states('weather.forecast_home'), 'unknown') }}
+            }.get(states('weather.kolossi_ecmwf'), 'unknown') }}
           panel_temperature: >-
-            {{ state_attr('weather.forecast_home', 'temperature') | float(0) | round(0) }}
+            {{ state_attr('weather.kolossi_ecmwf', 'temperature') | float(0) | round(0) }}
       - action: select.select_option
         target:
           entity_id: select.living_room_switch_weather_condition
