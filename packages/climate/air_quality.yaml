@@ -45,7 +45,7 @@ rest:
         value_template: "{% from 'air_quality.jinja' import station_value %}{{ station_value(value, 'NO₂') | trim }}"
 
   # domains обязателен: по умолчанию сервис подмешивает глобальную модель, а она на Кипре часто обещает пыль зря.
-  # Атрибут hourly (time, dust, pm10) читает панель "Домовой". Последние часы могут быть null.
+  # Атрибут hourly (time, dust, pm10) читает панель "Домовой". Первые 12 часов прошедшие (нужны датчику бури), последние могут быть null.
   - resource: https://air-quality-api.open-meteo.com/v1/air-quality
     scan_interval: 3600
     params:
@@ -53,11 +53,12 @@ rest:
       longitude: "{{ state_attr('zone.home', 'longitude') | round(3) }}"
       domains: cams_europe
       timezone: Asia/Nicosia
+      past_hours: 12
       forecast_hours: 72
       current: dust
       hourly: dust,pm10
     sensor:
-      - name: Kolossi Dust Data
+      - name: Dust Forecast
         unique_id: kolossi_dust_data
         icon: mdi:weather-dust
         unit_of_measurement: "μg/m³"
@@ -68,30 +69,31 @@ rest:
 template:
   # Буря = на станции много крупных частиц И это подтверждает модель.
   # Одной станции мало: она у дороги, и утром PM₁₀ бывает 100-200 от машин и стройки при нуле пыли в модели.
+  # Модель ошибается во времени, поэтому ищем пыль от 20 в окне 12 часов назад и вперёд.
   # От 200 верим станции без модели. Нет прогноза - тоже решает станция. Нет станции - unavailable.
   - triggers:
       - trigger: state
         entity_id:
           - sensor.outdoor_pm10
           - sensor.outdoor_pm2_5
-          - sensor.kolossi_dust_data
+          - sensor.dust_forecast
     binary_sensor:
-      - name: Outdoor Dust storm
+      - name: Dust Storm
         unique_id: outdoor_dust_storm
         device_class: problem
         availability: "{{ has_value('sensor.outdoor_pm10') and has_value('sensor.outdoor_pm2_5') }}"
         state: >
           {% set pm10 = states('sensor.outdoor_pm10') | float(0) %}
           {% set pm25 = states('sensor.outdoor_pm2_5') | float(0) %}
-          {% if is_state('binary_sensor.outdoor_dust_storm', 'on') %}
+          {% if is_state('binary_sensor.dust_storm', 'on') %}
             {{ pm10 >= 70 }}
           {% else %}
-            {% set h = state_attr('sensor.kolossi_dust_data', 'hourly') %}
+            {% set h = state_attr('sensor.dust_forecast', 'hourly') %}
             {% set ns = namespace(dust=none) %}
             {% if h %}
               {% for i in range(h.time | count) %}
                 {% set at = as_local(as_datetime(h.time[i])) %}
-                {% if h.dust[i] is not none and now() - timedelta(hours=1) < at <= now() + timedelta(hours=3) %}
+                {% if h.dust[i] is not none and now() - timedelta(hours=12) <= at <= now() + timedelta(hours=12) %}
                   {% set ns.dust = [ns.dust or 0, h.dust[i]] | max %}
                 {% endif %}
               {% endfor %}
@@ -117,7 +119,7 @@ template:
           {% set worst = [
             cyprus_level(states('sensor.outdoor_pm10'), [50, 100, 200]) | int,
             cyprus_level(states('sensor.outdoor_pm2_5'), [25, 50, 100]) | int,
-            cyprus_level(states('sensor.outdoor_o3_ozone'), [100, 140, 180]) | int,
-            cyprus_level(states('sensor.outdoor_no2_nitrogen_dioxide'), [100, 150, 200]) | int,
+            cyprus_level(states('sensor.outdoor_ozone'), [100, 140, 180]) | int,
+            cyprus_level(states('sensor.outdoor_nitrogen_dioxide'), [100, 150, 200]) | int,
           ] | max %}
           {{ ['Low', 'Moderate', 'High', 'Very High'][worst] }}

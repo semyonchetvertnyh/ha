@@ -78,7 +78,7 @@ homekit:
         - sensor.semyons_bedroom_air_monitor_panel_pm25
         - sensor.outdoor_pm2_5
         - sensor.outdoor_pm10
-        - sensor.outdoor_no2_nitrogen_dioxide
+        - sensor.outdoor_nitrogen_dioxide
 
         # Lights
         - light.entryway
@@ -221,7 +221,7 @@ homekit:
         name: Balcony PM₂.₅
       sensor.outdoor_pm10:
         name: Balcony PM₁₀
-      sensor.outdoor_no2_nitrogen_dioxide:
+      sensor.outdoor_nitrogen_dioxide:
         name: Balcony NO₂ Nitrogen dioxide
 
       # Lights
