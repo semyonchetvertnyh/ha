@@ -76,7 +76,6 @@ homekit:
         # Air Quality
         - sensor.semyons_bedroom_air_monitor_panel_co2
         - sensor.semyons_bedroom_air_monitor_panel_pm25
-        - sensor.outdoor_carbon_monoxide_co
         - sensor.outdoor_pm2_5
         - sensor.outdoor_pm10
         - sensor.outdoor_no2_nitrogen_dioxide
@@ -218,8 +217,6 @@ homekit:
         name: Semyon’s Bedroom CO₂
       sensor.semyons_bedroom_air_monitor_panel_pm25:
         name: Semyon’s Bedroom Monitor Panel
-      sensor.outdoor_carbon_monoxide_co:
-        name: Balcony CO Carbon monoxide
       sensor.outdoor_pm2_5:
         name: Balcony PM₂.₅
       sensor.outdoor_pm10:

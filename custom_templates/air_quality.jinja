@@ -1,0 +1,22 @@
+{# Значение со страницы airquality.dli.mlsi.gov.cy для станции "Limassol - Traffic Station".
+   Пусто, если станции или показателя нет, либо замер старше 4 часов. #}
+{% macro station_value(html, label) %}
+{%- set parts = (html or '').split('Limassol - Traffic Station</h4>') -%}
+{%- if parts | length > 1 -%}
+  {%- set block = parts[1].split('stations-overview-title')[0] -%}
+  {%- set found = block | regex_findall(label ~ ':\\s*</span>\\s*<span class="[^"]*pollutant-value">\\s*(-?[0-9.]+)') -%}
+  {%- set updated = block | regex_findall('Updated on:\\s*([0-9/]+ [0-9:]+)') -%}
+  {%- if found and updated -%}
+    {%- set at = strptime(updated[0], '%d/%m/%Y %H:%M', none) -%}
+    {%- if at is not none and now() - as_local(at) < timedelta(hours=4) -%}
+      {{- found[0] -}}
+    {%- endif -%}
+  {%- endif -%}
+{%- endif -%}
+{% endmacro %}
+
+{# Официальная шкала Кипра: Low / Moderate / High / Very High. limits - три верхние границы. #}
+{% macro cyprus_level(value, limits) %}
+{%- set v = value | float(0) -%}
+{{- 0 if v < limits[0] else 1 if v < limits[1] else 2 if v < limits[2] else 3 -}}
+{% endmacro %}
