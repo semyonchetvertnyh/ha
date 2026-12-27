@@ -220,7 +220,8 @@ actions:
             action: "{{ 'up' if rotation_speed > 0 else 'down' }}"
             brightness_delta: "{{ [[rotation_speed | abs * dim_rate, 0.5] | max, 100] | min | round(1) }}"
           dynamics:
-            duration: 400
+            # 400 until 27.12.2026: the last big step kept moving after the hand
+            duration: 250
   - alias: Rotation - brightness
     conditions: '{{ knob_action == ''rotation'' and not button_pressed }}'
     sequence:
