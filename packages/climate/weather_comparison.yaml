@@ -18,14 +18,15 @@ template:
         data:
           type: daily
         response_variable: f
-    variables:
-      tomorrow: "{{ (now() + timedelta(days=1)).date() | string }}"
-      ecmwf: >
-        {{ f['weather.kolossi_ecmwf'].forecast
-           | selectattr('datetime', 'search', tomorrow) | first | default({}) }}
-      metno: >
-        {{ f['weather.forecast_home'].forecast
-           | selectattr('datetime', 'search', tomorrow) | first | default({}) }}
+      # Именно шагом в actions: блок variables уровня шаблона HA считает до actions, и f там ещё нет.
+      - variables:
+          tomorrow: "{{ (now() + timedelta(days=1)).date() | string }}"
+          ecmwf: >
+            {{ f['weather.kolossi_ecmwf'].forecast
+               | selectattr('datetime', 'search', tomorrow) | first | default({}) }}
+          metno: >
+            {{ f['weather.forecast_home'].forecast
+               | selectattr('datetime', 'search', tomorrow) | first | default({}) }}
     sensor:
       - name: Forecast Tomorrow Max ECMWF
         unique_id: forecast_tomorrow_max_ecmwf
