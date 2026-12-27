@@ -8,7 +8,7 @@ rest:
     scan_interval: 1200
     timeout: 30
     sensor:
-      - name: "Outdoor PM₁₀"
+      - name: "Limassol PM₁₀"
         unique_id: outdoor_pm10
         icon: mdi:weather-dust
         device_class: pm10
@@ -17,7 +17,7 @@ rest:
         availability: "{% from 'air_quality.jinja' import station_value %}{{ station_value(value, 'PM₁₀') | trim != '' }}"
         value_template: "{% from 'air_quality.jinja' import station_value %}{{ station_value(value, 'PM₁₀') | trim }}"
 
-      - name: "Outdoor PM₂.₅"
+      - name: "Limassol PM₂.₅"
         unique_id: outdoor_pm2_5
         icon: mdi:molecule
         device_class: pm25
@@ -26,7 +26,7 @@ rest:
         availability: "{% from 'air_quality.jinja' import station_value %}{{ station_value(value, 'PM₂.₅') | trim != '' }}"
         value_template: "{% from 'air_quality.jinja' import station_value %}{{ station_value(value, 'PM₂.₅') | trim }}"
 
-      - name: "Outdoor O₃ (Ozone)"
+      - name: "Limassol O₃ (Ozone)"
         unique_id: outdoor_ozone_o3
         icon: mdi:molecule
         device_class: ozone
@@ -35,7 +35,7 @@ rest:
         availability: "{% from 'air_quality.jinja' import station_value %}{{ station_value(value, 'O₃') | trim != '' }}"
         value_template: "{% from 'air_quality.jinja' import station_value %}{{ station_value(value, 'O₃') | trim }}"
 
-      - name: "Outdoor NO₂ (Nitrogen dioxide)"
+      - name: "Limassol NO₂ (Nitrogen dioxide)"
         unique_id: outdoor_nitrogen_dioxide_no2
         icon: mdi:molecule
         device_class: nitrogen_dioxide
@@ -74,17 +74,17 @@ template:
   - triggers:
       - trigger: state
         entity_id:
-          - sensor.outdoor_pm10
-          - sensor.outdoor_pm2_5
+          - sensor.limassol_pm10
+          - sensor.limassol_pm2_5
           - sensor.dust_forecast
     binary_sensor:
       - name: Dust Storm
         unique_id: outdoor_dust_storm
         device_class: problem
-        availability: "{{ has_value('sensor.outdoor_pm10') and has_value('sensor.outdoor_pm2_5') }}"
+        availability: "{{ has_value('sensor.limassol_pm10') and has_value('sensor.limassol_pm2_5') }}"
         state: >
-          {% set pm10 = states('sensor.outdoor_pm10') | float(0) %}
-          {% set pm25 = states('sensor.outdoor_pm2_5') | float(0) %}
+          {% set pm10 = states('sensor.limassol_pm10') | float(0) %}
+          {% set pm25 = states('sensor.limassol_pm2_5') | float(0) %}
           {% if is_state('binary_sensor.dust_storm', 'on') %}
             {{ pm10 >= 70 }}
           {% else %}
@@ -102,24 +102,24 @@ template:
                and (pm10 >= 200 or ns.dust is none or ns.dust >= 20) }}
           {% endif %}
         attributes:
-          pm10: "{{ states('sensor.outdoor_pm10') | float(none) }}"
-          pm25: "{{ states('sensor.outdoor_pm2_5') | float(none) }}"
+          pm10: "{{ states('sensor.limassol_pm10') | float(none) }}"
+          pm25: "{{ states('sensor.limassol_pm2_5') | float(none) }}"
           pm25_pm10_ratio: >
-            {% set pm10 = states('sensor.outdoor_pm10') | float(0) %}
-            {{ (states('sensor.outdoor_pm2_5') | float(0) / pm10) | round(2) if pm10 > 0 else 0 }}
+            {% set pm10 = states('sensor.limassol_pm10') | float(0) %}
+            {{ (states('sensor.limassol_pm2_5') | float(0) / pm10) | round(2) if pm10 > 0 else 0 }}
 
   # Худший из четырёх показателей по официальной шкале Кипра.
   - sensor:
-      - name: Outdoor Air Quality
+      - name: Limassol Air Quality
         unique_id: outdoor_air_quality
         icon: mdi:air-filter
-        availability: "{{ has_value('sensor.outdoor_pm10') or has_value('sensor.outdoor_pm2_5') }}"
+        availability: "{{ has_value('sensor.limassol_pm10') or has_value('sensor.limassol_pm2_5') }}"
         state: >
           {% from 'air_quality.jinja' import cyprus_level %}
           {% set worst = [
-            cyprus_level(states('sensor.outdoor_pm10'), [50, 100, 200]) | int,
-            cyprus_level(states('sensor.outdoor_pm2_5'), [25, 50, 100]) | int,
-            cyprus_level(states('sensor.outdoor_ozone'), [100, 140, 180]) | int,
-            cyprus_level(states('sensor.outdoor_nitrogen_dioxide'), [100, 150, 200]) | int,
+            cyprus_level(states('sensor.limassol_pm10'), [50, 100, 200]) | int,
+            cyprus_level(states('sensor.limassol_pm2_5'), [25, 50, 100]) | int,
+            cyprus_level(states('sensor.limassol_ozone'), [100, 140, 180]) | int,
+            cyprus_level(states('sensor.limassol_nitrogen_dioxide'), [100, 150, 200]) | int,
           ] | max %}
           {{ ['Low', 'Moderate', 'High', 'Very High'][worst] }}
