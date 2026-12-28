@@ -45,6 +45,38 @@ rest:
           - hourly
           - daily
 
+automation:
+  # При старте HA координаты дома (zone.home) ещё не загружены, и первый запрос
+  # к Open-Meteo срывается. Следующий по расписанию - через 15 минут (погода) или
+  # час (УФ, пыль), поэтому после старта запрашиваем сами: раз в 30 секунд, пока
+  # не придут данные, но не больше 10 раз.
+  - id: weather_reload
+    alias: Weather - Reload
+    description: После запуска HA запрашивает погоду, УФ и прогноз пыли, пока не придут данные.
+    triggers:
+      - trigger: homeassistant
+        event: start
+    actions:
+      - repeat:
+          sequence:
+            - action: homeassistant.update_entity
+              data:
+                entity_id:
+                  - sensor.kolossi_weather_data
+                  - sensor.kolossi_uv_data
+                  - sensor.dust_forecast
+              continue_on_error: true
+            - delay:
+                seconds: 30
+          until:
+            - condition: template
+              value_template: >-
+                {{ repeat.index >= 10
+                   or (state_attr('sensor.kolossi_weather_data', 'current') is mapping
+                       and has_value('sensor.kolossi_uv_data')
+                       and has_value('sensor.dust_forecast')) }}
+    mode: single
+
 template:
   - weather:
       - name: Kolossi ECMWF
