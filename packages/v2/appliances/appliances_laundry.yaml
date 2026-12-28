@@ -36,6 +36,45 @@ template:
         state: "{{ state_attr('timer.dryer', 'finishes_at') }}"
         availability: "{{ is_state('timer.dryer', 'active') }}"
 
+  # Датчик включён, когда WashData считает, что фильтр пора чистить.
+  # Плитки на Home (Problems); сброс - ha_washdata.mark_maintenance_done по нажатию на иконку.
+  - binary_sensor:
+      - name: Dryer Inner Filter
+        unique_id: dryer_inner_filter
+        device_class: problem
+        icon: mdi:air-filter
+        availability: "{{ has_value('binary_sensor.laundry_dryer_maintenance_due') }}"
+        state: "{{ 'lint_filter' in (state_attr('binary_sensor.laundry_dryer_maintenance_due', 'due_task_ids') or []) }}"
+        attributes:
+          summary: >
+            {% set t = (state_attr('binary_sensor.laundry_dryer_maintenance_due', 'tasks') or [])
+               | selectattr('id', 'eq', 'lint_filter') | first | default({}) %}
+            Every {{ t.get('cycles_interval') }} loads · {{ t.get('cycles_since') }} since cleaning
+
+      - name: Dryer Filter Under Cover
+        unique_id: dryer_filter_under_cover
+        device_class: problem
+        icon: mdi:radiator
+        availability: "{{ has_value('binary_sensor.laundry_dryer_maintenance_due') }}"
+        state: "{{ 'condenser_clean' in (state_attr('binary_sensor.laundry_dryer_maintenance_due', 'due_task_ids') or []) }}"
+        attributes:
+          summary: >
+            {% set t = (state_attr('binary_sensor.laundry_dryer_maintenance_due', 'tasks') or [])
+               | selectattr('id', 'eq', 'condenser_clean') | first | default({}) %}
+            Every {{ t.get('cycles_interval') }} loads · {{ t.get('cycles_since') }} since cleaning
+
+      - name: Washer Filter
+        unique_id: washer_filter
+        device_class: problem
+        icon: mdi:washing-machine-alert
+        availability: "{{ has_value('binary_sensor.laundry_washer_maintenance_due') }}"
+        state: "{{ 'filter_clean' in (state_attr('binary_sensor.laundry_washer_maintenance_due', 'due_task_ids') or []) }}"
+        attributes:
+          summary: >
+            {% set t = (state_attr('binary_sensor.laundry_washer_maintenance_due', 'tasks') or [])
+               | selectattr('id', 'eq', 'filter_clean') | first | default({}) %}
+            Every {{ t.get('cycles_interval') }} loads · {{ t.get('cycles_since') }} since cleaning
+
 automation:
   - alias: Timer - Washer
     id: washer_timer
