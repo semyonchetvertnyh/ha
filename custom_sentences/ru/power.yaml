@@ -1,0 +1,42 @@
+# "Бойлер включён?" отвечает Assist, без Gemini. Встроенный HassGetState это умеет, но пайплайн
+# отдаёт его фразы агенту с доступом к дому. Ответ - intent_script в packages/v2/assist.yaml.
+# Устройства берутся сами: русский алиас + доступ для Assist.
+# media_player нет намеренно: телевизоров два, и у них много состояний. Про них отвечает Gemini.
+language: ru
+lists:
+  # out: о каком состоянии спросили + окончание слова в ответе
+  power_state:
+    values:
+      - in: "включ(е|ё)н"
+        out: "on"
+      - in: "включена"
+        out: "on а"
+      - in: "включено"
+        out: "on о"
+      - in: "включены"
+        out: "on ы"
+      - in: "выключен"
+        out: "off"
+      - in: "выключена"
+        out: "off а"
+      - in: "выключено"
+        out: "off о"
+      - in: "выключены"
+        out: "off ы"
+expansion_rules:
+  now: "(сейчас|уже|ещ(е|ё)|вс(е|ё) ещ(е|ё))"
+  room: "(в|во|на) {area}"
+intents:
+  PowerState:
+    data:
+      - sentences: &power
+          - "[а] [<now>] {name} [<room>] [<now>] {power_state:state} [<now>] [<room>]"
+          - "[а] [<now>] {power_state:state} [<now>] {name} [<room>] [<now>]"
+          - "[а] <room> [<now>] {name} [<now>] {power_state:state} [<now>]"
+        requires_context:
+          domain: [switch, light, fan, humidifier, climate]
+      # Стиралка, сушилка, духовка, плита, нагрев бойлера
+      - sentences: *power
+        requires_context:
+          domain: binary_sensor
+          device_class: [running, heat]

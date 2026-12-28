@@ -480,6 +480,24 @@ intent_script:
     speech:
       text: "Выключил звук"
 
+  # Фразы - custom_sentences/ru/power.yaml. targets даёт сам HA: устройство с этим именем
+  # в названной комнате, а если имя не одно - в комнате, где стоит Sat1.
+  PowerState:
+    platforms: [assist_satellite]
+    speech:
+      text: >-
+        {% set entity = (targets.entities | default([]))[0] | default if targets is defined else none %}
+        {% set asked, ending = (state ~ ' ').split(' ')[:2] %}
+        {% if not entity %}
+          Не понял, о каком устройстве речь.
+        {% elif not has_value(entity) %}
+          Не знаю, {{ name }} не на связи.
+        {% else %}
+          {% set real = 'off' if is_state(entity, 'off') else 'on' %}
+          {% set word = 'выключен' if real == 'off' else 'включен' if ending else 'включён' %}
+          {{ 'Да' if real == asked else 'Нет' }}, {{ name }} {{ word ~ ending }}.
+        {% endif %}
+
 rest_command:
   plex_find_media:
     url: "http://192.168.4.34:32400/search?query={{ query }}"
