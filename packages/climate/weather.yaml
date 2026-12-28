@@ -54,20 +54,20 @@ template:
         pressure_unit: hPa
         wind_speed_unit: km/h
         precipitation_unit: mm
-        condition_template: >
+        condition: >
           {% from 'weather.jinja' import wmo_condition %}
           {% set c = state_attr('sensor.kolossi_weather_data', 'current') %}
           {{ wmo_condition(c.weather_code, c.is_day) }}
-        temperature_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').temperature_2m }}"
-        apparent_temperature_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').apparent_temperature }}"
-        dew_point_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').dew_point_2m }}"
-        humidity_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').relative_humidity_2m }}"
-        pressure_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').pressure_msl }}"
-        cloud_coverage_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').cloud_cover }}"
-        wind_speed_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').wind_speed_10m }}"
-        wind_bearing_template: "{{ state_attr('sensor.kolossi_weather_data', 'current').wind_direction_10m }}"
-        uv_index_template: "{{ states('sensor.kolossi_uv_data') | float(0) }}"
-        forecast_hourly_template: >
+        temperature: "{{ state_attr('sensor.kolossi_weather_data', 'current').temperature_2m }}"
+        apparent_temperature: "{{ state_attr('sensor.kolossi_weather_data', 'current').apparent_temperature }}"
+        dew_point: "{{ state_attr('sensor.kolossi_weather_data', 'current').dew_point_2m }}"
+        humidity: "{{ state_attr('sensor.kolossi_weather_data', 'current').relative_humidity_2m }}"
+        pressure: "{{ state_attr('sensor.kolossi_weather_data', 'current').pressure_msl }}"
+        cloud_coverage: "{{ state_attr('sensor.kolossi_weather_data', 'current').cloud_cover }}"
+        wind_speed: "{{ state_attr('sensor.kolossi_weather_data', 'current').wind_speed_10m }}"
+        wind_bearing: "{{ state_attr('sensor.kolossi_weather_data', 'current').wind_direction_10m }}"
+        uv_index: "{{ states('sensor.kolossi_uv_data') | float(0) }}"
+        forecast_hourly: >
           {% from 'weather.jinja' import wmo_condition %}
           {% set h = state_attr('sensor.kolossi_weather_data', 'hourly') %}
           {% set u = state_attr('sensor.kolossi_uv_data', 'hourly') or {'time': []} %}
@@ -88,7 +88,7 @@ template:
             }] %}
           {% endfor %}
           {{ ns.out }}
-        forecast_daily_template: >
+        forecast_daily: >
           {% from 'weather.jinja' import wmo_condition %}
           {% set d = state_attr('sensor.kolossi_weather_data', 'daily') %}
           {% set u = state_attr('sensor.kolossi_uv_data', 'daily') or {'time': []} %}
