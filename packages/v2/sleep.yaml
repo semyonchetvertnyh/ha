@@ -212,5 +212,5 @@ template:
              and (not s or is_state('binary_sensor.semyon_asleep', 'on'))
              and (not i or is_state('binary_sensor.iryna_asleep', 'on')) }}
 
-# Ночной режим Adaptive Lighting по этим датчикам - в packages/home/lights/modes.yaml.
+# Ночной режим Adaptive Lighting по этим датчикам - в packages/v2/home/lights/modes.yaml.
 # Утренние шторы в гостиной (первый проснулся) - в UI-автоматизации "Shades".

@@ -22,7 +22,7 @@ blueprint:
       while a scene of the whole room is lit.
 
     Needs rest_command.hue_api_get and rest_command.hue_api_put
-    (packages/home/lights/hue_bridge.yaml).
+    (packages/v2/home/lights/hue_bridge.yaml).
   domain: automation
   input:
     mode_sensor:

@@ -1,6 +1,6 @@
 # Сравнение прогнозов ECMWF (weather.kolossi_ecmwf) и Met.no (weather.forecast_home).
 # Каждый вечер в 21:00 запоминаем прогноз на завтра от обоих, а факт берём с METAR
-# Акротири (packages/climate/metar.yaml). Все числа с state_class measurement,
+# Акротири (packages/v2/climate/metar.yaml). Все числа с state_class measurement,
 # поэтому HA хранит их в долгосрочной статистике без срока, и через 6 недель их можно
 # сравнить. 21:00 - время снимка данных, а не логика дома, поэтому правило
 # "без ручного времени" здесь не нарушается.

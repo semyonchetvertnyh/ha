@@ -1,4 +1,4 @@
-# packages/home/lights/controls.yaml
+# packages/v2/home/lights/controls.yaml
 #
 # Кнопки, выключатели и кнобы, которые идут через Home Assistant.
 # Кнопки и диммеры Hue живут на мосту Hue, здесь их нет.

@@ -1,7 +1,7 @@
-# packages/home/lights/adaptive_lighting.yaml
+# packages/v2/home/lights/adaptive_lighting.yaml
 #
 # Ночной режим Adaptive Lighting для зон, которые ещё на нём: ванная и спальня
-# Иры. Зеркалит датчики сна (packages/sleep.yaml):
+# Иры. Зеркалит датчики сна (packages/v2/sleep.yaml):
 #   Bathroom - пока спят все, кто дома (residents_asleep);
 #   Iryna's Bedroom - пока спит Ира (iryna_asleep).
 # Экземпляр Home (общие зоны) удалён 23.12.2026: кухня и гостиная теперь на

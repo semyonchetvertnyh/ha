@@ -1,8 +1,8 @@
-# packages/appliances/living_room_switch.yaml
+# packages/v2/appliances/living_room_switch.yaml
 #
 # Панель Aqara Display Switch V1 в гостиной (в Zigbee2MQTT - "Living Room Switch").
 # Здесь то, что панель показывает на экране. Клавиши панели живут рядом со светом:
-# packages/home/lights/controls.yaml, автоматизация "Switch - Living Room".
+# packages/v2/home/lights/controls.yaml, автоматизация "Switch - Living Room".
 
 automation:
   # Погода на заставке панели. Панель сама погоду не знает: без этой автоматизации

@@ -1,4 +1,4 @@
-# packages/home/lights/sensors.yaml
+# packages/v2/home/lights/sensors.yaml
 #
 # Датчики, на которые смотрит автосвет (autolight.yaml): можно ли включать свет,
 # светло ли в комнате, есть ли кто-то в зоне.

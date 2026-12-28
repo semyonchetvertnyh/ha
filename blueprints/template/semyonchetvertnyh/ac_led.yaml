@@ -1,8 +1,8 @@
 # Переключатель LED кондиционера (Inventor/Midea), который управляется только ИК-командой toggle без обратной связи.
 # Состояние держит сам переключатель (trigger-based): LED загорается сам при включении кондиционера,
-# гаснет при выключении, а turn_on/turn_off ставят команду в очередь script.ac_led_set (packages/climate/acs.yaml):
+# гаснет при выключении, а turn_on/turn_off ставят команду в очередь script.ac_led_set (packages/v2/climate/acs.yaml):
 # toggle уходит, только если состояние другое, и не чаще раза в 2 с, чтобы быстрые нажатия не терялись.
-# Используется в packages/climate/ (по одному на комнату); гасит LED ночью автоматизация на блюпринте ac_ir.yaml.
+# Используется в packages/v2/climate/ (по одному на комнату); гасит LED ночью автоматизация на блюпринте ac_ir.yaml.
 blueprint:
   name: AC LED switch (IR toggle)
   description: >

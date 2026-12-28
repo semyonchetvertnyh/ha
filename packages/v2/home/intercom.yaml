@@ -1,7 +1,7 @@
 # Домофон (hikconnect_intercom): панель Intercom в прихожей, дверь подъезда - camera/lock.building_entrance.
 # Здесь всё, что связано с домофоном. Исключения:
 # - интеграция Ping (binary_sensor.intercom_ping) настраивается только через UI;
-# - экспорт в HomeKit (HA Intercom, HA Building Entrance, обёртка lock.homekit_building_entrance) - в packages/homekit.yaml.
+# - экспорт в HomeKit (HA Intercom, HA Building Entrance, обёртка lock.homekit_building_entrance) - в packages/v2/homekit.yaml.
 # Звонок панели выключен (number.intercom_ringtone_volume = 0) - вручную, автоматизации на это нет.
 
 automation:

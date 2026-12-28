@@ -1,4 +1,4 @@
-# packages/home/lights/hue_bridge.yaml
+# packages/v2/home/lights/hue_bridge.yaml
 #
 # Прямые вызовы API моста Hue (CLIP v2) для того, чего нет в интеграции Hue:
 # перезапись сцены, запись сцены в выключенные лампы, старт и стоп яркости.

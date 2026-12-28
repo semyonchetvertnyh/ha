@@ -1,6 +1,6 @@
 # =============================================================================
 # Towels — учёт смены полотенец
-# Пакет: config/packages/towels.yaml
+# Пакет: config/packages/v2/housekeeping/towels.yaml
 #
 # Логика повторяет пакет Bed Linen:
 #   input_number  — счётчик дней использования (растёт в 05:30)
