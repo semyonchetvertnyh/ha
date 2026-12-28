@@ -498,6 +498,52 @@ intent_script:
           {{ 'Да' if real == asked else 'Нет' }}, {{ name }} {{ word ~ ending }}.
         {% endif %}
 
+  # Фразы - custom_sentences/ru/lists.yaml
+  ListAdd:
+    platforms: [assist_satellite]
+    async_action: true
+    mode: parallel
+    action:
+      - variables:
+          list: "{{ targets.entities[0] }}"
+          found: false
+      # Недоступный список HA пропустил бы молча
+      - wait_template: "{{ has_value(list) }}"
+        timeout: "00:10:00"
+      - action: todo.add_item
+        continue_on_error: true
+        target:
+          entity_id: "{{ list }}"
+        data:
+          item: "{{ item }}"
+      # Пункт должен появиться в списке, иначе запись не прошла
+      - repeat:
+          sequence:
+            - action: todo.get_items
+              continue_on_error: true
+              target:
+                entity_id: "{{ list }}"
+              response_variable: current
+            - variables:
+                found: >-
+                  {{ has_value(list) and item | lower in
+                     ((current | default({}, true)).get(list, {}).get('items', [])
+                      | map(attribute='summary') | map('lower')) }}
+            - if: "{{ not found }}"
+              then:
+                - delay: "00:00:30"
+          until: "{{ found or repeat.index >= 20 }}"
+      - condition: "{{ not found }}"
+      - action: script.notify
+        data:
+          announce: false
+          category: lists
+          description: "Не удалось добавить \"{{ item }}\" в {{ name }}. Добавь вручную."
+          persons:
+            - person.semyon
+    speech:
+      text: "Добавляю {{ item }}"
+
 rest_command:
   plex_find_media:
     url: "http://192.168.4.34:32400/search?query={{ query }}"

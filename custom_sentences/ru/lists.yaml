@@ -1,0 +1,11 @@
+# "Добавь яйца в список покупок": отвечаем сразу, запись в iCloud идёт в фоне.
+# Встроенный HassListAddItem ждёт, пока интеграция перечитает все списки, это до 30 секунд.
+# Действие - intent_script в packages/v2/assist.yaml.
+language: ru
+intents:
+  ListAdd:
+    data:
+      - sentences:
+          - "добав(ь|ить) {shopping_list_item:item} в [мой] [список] {name} [список]"
+        requires_context:
+          domain: todo
