@@ -6,6 +6,6 @@ intents:
   ListAdd:
     data:
       - sentences:
-          - "добав(ь|ить) {shopping_list_item:item} в [мой] [список] {name} [список]"
+          - "добав(ь|ить) {shopping_list_item:item} (в|во) [мой] [список] {name} [список]"
         requires_context:
           domain: todo
