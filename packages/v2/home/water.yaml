@@ -190,9 +190,18 @@ automation:
             conditions:
               - condition: or
                 conditions:
+                  # Реле включено дольше 30 с: heating гаснет с задержкой 20 с, и сразу
+                  # после повторного включения приходит "остыл" от прошлого нагрева
                   - alias: Термостат отключил ТЭН
-                    condition: trigger
-                    id: thermostat_off
+                    condition: and
+                    conditions:
+                      - condition: trigger
+                        id: thermostat_off
+                      - condition: state
+                        entity_id: switch.water_heater
+                        state: "on"
+                        for:
+                          seconds: 30
                   - alias: ТЭН не начал греть - вода уже горячая
                     condition: and
                     conditions:
@@ -238,9 +247,17 @@ automation:
             conditions:
               - condition: or
                 conditions:
+                  # 30 с - как в "Water Heater": не принимать хвост прошлого нагрева
                   - alias: Термостат отключил ТЭН при включённом реле
-                    condition: trigger
-                    id: hot
+                    condition: and
+                    conditions:
+                      - condition: trigger
+                        id: hot
+                      - condition: state
+                        entity_id: switch.water_heater
+                        state: "on"
+                        for:
+                          seconds: 30
                   - alias: ТЭН не начал греть - вода уже горячая
                     condition: and
                     conditions:
