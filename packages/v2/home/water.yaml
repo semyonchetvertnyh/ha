@@ -10,7 +10,7 @@ input_number:
   water_heater_duration:
     name: Water Heater Duration
     min: 600
-    max: 7200
+    max: 10800
     step: 300
     unit_of_measurement: s
     icon: mdi:water-boiler
@@ -286,13 +286,13 @@ automation:
                 id: too_long
               - condition: numeric_state
                 entity_id: input_number.water_heater_duration
-                above: 7199
+                above: 10799
             sequence:
               - action: script.notify
                 data:
                   category: water_heater
                   description: >-
-                    Бойлер греет уже 2 часа, а термостат так и не отключил нагрев.
+                    Бойлер греет уже 3 часа, а термостат так и не отключил нагрев.
                     Нагрев выключен. Скорее всего, с бойлером что-то не так -
                     вода может быть не горячей.
                   persons:
