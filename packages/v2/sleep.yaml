@@ -27,9 +27,12 @@ binary_sensor:
 
 template:
   # Семён
-  # Лёг: весь свет в спальне (включая подсветку монитора) выключен, а он в спальне -
-  #   5 минут подряд, в вечернем окне. Подсветку монитора включает "Lights - Desk", когда он
-  #   садится за стол, - она и не даёт посчитать спящим, пока сидит за столом.
+  # Лёг: в вечернем окне весь свет в спальне (включая подсветку монитора) выключен - 2 минуты подряд.
+  #   Подсветку монитора включает "Lights - Desk", когда он садится за стол, - она и не даёт
+  #   посчитать спящим, пока сидит за столом.
+  #   Свет спальни должен быть выключен человеком, а не автоматизацией: 23.12 и 26.12 его гасил
+  #   автосвет ("Lights - Semyon's Bedroom"), когда FP2 перестал видеть человека.
+  # Присутствие в спальне (FP2) убрано 31.12, пауза была 5 минут: правила одинаковые с Ирой.
   # Датчик стола (desk_occupancy) убран 17.11: ночью он ложно видит кого-то по 15-17 минут
   #   и сбрасывал сон (17.11 в 04:04 и 05:07), а ночью Семён практически не работает.
   # Встал: открыл штору в спальне, в утреннем окне.
@@ -40,8 +43,8 @@ template:
         value_template: >
           {{ is_state('light.semyons_bedroom', 'off')
              and is_state('light.desk_monitor_bar', 'off')
-             and is_state('binary_sensor.semyons_bedroom_occupancy', 'on') }}
-        for: "00:05:00"
+             and states.light.semyons_bedroom.context.parent_id is none }}
+        for: "00:02:00"
         id: bed
       - trigger: state
         entity_id: cover.semyons_bedroom_shade
@@ -86,7 +89,7 @@ template:
           {% elif trigger.id == 'recheck' %}
             {% set dark = is_state('light.semyons_bedroom', 'off')
                           and is_state('light.desk_monitor_bar', 'off')
-                          and is_state('binary_sensor.semyons_bedroom_occupancy', 'on') %}
+                          and states.light.semyons_bedroom.context.parent_id is none %}
             {% if bed %}
               {{ was or dark }}
             {% elif wake %}
@@ -112,10 +115,10 @@ template:
   #   Glow должен быть выключен человеком, а не автоматизацией: 30.10 в 20:30 автосвет
   #   ("Lights - Iryna's Bedroom") погасил Glow, потому что датчик присутствия потерял Иру, а она не спала.
   #   Ночные кормления (Glow вкл/выкл) сон не сбрасывают.
-  # Не спит: верхний свет горит 10 секунд (ночью она пользуется только Glow; лампу не берём - она сама включается ночью из-за бага).
-  #   10 секунд - чтобы случайное включение (04.11 в 5:16 горел 1 секунду) не будило весь дом.
+  # Верхний свет ночью сон тоже не сбрасывает: правило "горит 10 секунд = не спит" убрано 31.12.
   # Встала: открыла штору в спальне, в утреннем окне.
-  # Страховка 06:00 не срабатывает, если в этот момент горит верхний свет.
+  # Страховка 06:00 не срабатывает, если в этот момент горит верхний свет
+  #   (лампу не берём - она сама включается ночью из-за бага).
   - triggers:
       - trigger: template
         value_template: >
@@ -125,12 +128,6 @@ template:
              and states.light.irynas_bedroom_speakers_glow.context.parent_id is none }}
         for: "00:02:00"
         id: bed
-      - trigger: state
-        entity_id: light.irynas_bedroom_ceiling
-        from: "off"
-        to: "on"
-        for: "00:00:10"
-        id: light_on
       - trigger: event
         event_type: event_template_reloaded
         id: recheck
@@ -172,8 +169,6 @@ template:
             false
           {% elif trigger.id == 'bed' %}
             {{ bed or was }}
-          {% elif trigger.id == 'light_on' %}
-            false
           {% elif trigger.id == 'recheck' %}
             {# рестарт HA / перезагрузка шаблонов: если в вечернем окне весь свет уже погашен человеком - спит;
                днём (вне обоих окон) - не спит, даже если страховку 11:00 пропустили за время простоя #}
@@ -181,11 +176,10 @@ template:
                           and is_state('light.irynas_bedroom_ceiling', 'off')
                           and is_state('light.irynas_bedside_lamp', 'off')
                           and states.light.irynas_bedroom_speakers_glow.context.parent_id is none %}
-            {% set kept = was and is_state('light.irynas_bedroom_ceiling', 'off') %}
             {% if bed %}
-              {{ kept or dark }}
+              {{ was or dark }}
             {% elif wake %}
-              {{ kept }}
+              {{ was }}
             {% else %}
               false
             {% endif %}
