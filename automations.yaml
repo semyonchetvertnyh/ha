@@ -125,7 +125,9 @@
   alias: Shades
   description: 'Закат: закрыть все шторы. Уснул человек - закрыть его штору; уснули
     все - закрыть гостиную. Первый проснулся в утреннем окне - открыть гостиную. Кто-то
-    подъезжает (ближе 5 км, едет к дому) или вошёл в зону днём - открыть все шторы.'
+    подъезжает (ближе 5 км, едет к дому) или вошёл в зону днём - открыть все шторы.
+    Семён дома и выключил Sleep на iPhone в утреннем окне до 08:00 - открыть его штору
+    (в 08:00 Sleep выключает расписание iOS).'
   triggers:
   - entity_id: binary_sensor.residents_asleep
     from: 'on'
@@ -164,6 +166,13 @@
     entity_id: zone.home
     id: approaching
     trigger: numeric_state
+  - trigger: state
+    entity_id: sensor.semyons_iphone_focus_name
+    from: Sleep
+    not_to:
+    - unavailable
+    - unknown
+    id: semyon_up
   conditions: []
   actions:
   - choose:
@@ -235,6 +244,23 @@
         target:
           entity_id:
           - cover.living_room_shade
+    - conditions:
+      - condition: trigger
+        id: semyon_up
+      - condition: state
+        entity_id: person.semyon
+        state: home
+      - condition: state
+        entity_id: binary_sensor.wakeup_window
+        state: 'on'
+      - condition: time
+        before: 08:00:00
+        alias: До 08:00 - в 08:00 Sleep выключает расписание iOS
+      sequence:
+      - action: cover.open_cover
+        data: {}
+        target:
+          entity_id: cover.semyons_bedroom_shade
   mode: queued
 - id: '1760812707069'
   alias: Notifications - Vacuum
