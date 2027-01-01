@@ -28,3 +28,22 @@
     light.semyons_bedroom_oil_diffuser: 'off'
     light.desk_monitor_bar: 'off'
     light.christmas_tree: 'off'
+- id: kaja_nap
+  name: Kaja Nap
+  icon: mdi:sleep
+  entities:
+    media_player.irynas_bedroom_tv: 'off'
+    cover.irynas_bedroom_shade: closed
+    light.irynas_bedroom_ceiling: 'off'
+    light.irynas_bedside_lamp: 'off'
+    light.irynas_bedroom_speakers_glow:
+      state: 'on'
+      brightness: 128
+      color_mode: hs
+      hs_color: [29, 80]
+    # Мягкий шум, файл на 10 часов
+    media_player.irynas_bedroom_speakers:
+      state: playing
+      volume_level: 0.5
+      media_content_type: music
+      media_content_id: media-source://media_source/local/sounds/soft_noise.mp3
