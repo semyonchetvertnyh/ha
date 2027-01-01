@@ -11,6 +11,7 @@
 #   04.11: граница сдвинута с 04:00 на 06:00 - в 5:20 случайно включили Ире свет, и её посчитали
 #   проснувшейся; до 6 утра "проснулись" считать рано, а снова лечь - можно.
 # Страховки: в 06:00 все, кто дома, считаются спящими (если не видно, что встали); в 11:00 - проснувшимися.
+#   Своя штора уже открыта в 06:00 = встал раньше: на закате и по сну шторы закрывает автоматизация.
 
 binary_sensor:
   - platform: tod
@@ -39,11 +40,14 @@ template:
   #   Кофеварку убрали 31.10: её может включить кто угодно (гости), пока Семён спит.
   # Страховка 06:00 не срабатывает, если в спальне горит свет или подсветка монитора.
   - triggers:
-      - trigger: template
-        value_template: >
-          {{ is_state('light.semyons_bedroom', 'off')
-             and is_state('light.desk_monitor_bar', 'off')
-             and states.light.semyons_bedroom.context.parent_id is none }}
+      # Только честный on -> off: переподключение Hue (unavailable -> off) стирает, кто погасил свет,
+      # и 23.12 дало бы ложное "лёг".
+      - trigger: state
+        entity_id:
+          - light.semyons_bedroom
+          - light.desk_monitor_bar
+        from: "on"
+        to: "off"
         for: "00:02:00"
         id: bed
       - trigger: state
@@ -65,7 +69,7 @@ template:
         entity_id: person.semyon
         id: presence
       # Рестарт HA / перезагрузка шаблонов: за простой теряются переходы окон (06:00, 11:00)
-      # и отсчёты "for", а template-триггер "bed" не срабатывает, если уже true на старте.
+      # и отсчёты "for". Держим прежнее состояние, вне окон - не спит.
       - trigger: homeassistant
         event: start
         id: recheck
@@ -87,23 +91,18 @@ template:
           {% elif p != 'home' %}
             false
           {% elif trigger.id == 'recheck' %}
-            {% set dark = is_state('light.semyons_bedroom', 'off')
-                          and is_state('light.desk_monitor_bar', 'off')
-                          and states.light.semyons_bedroom.context.parent_id is none %}
-            {% if bed %}
-              {{ was or dark }}
-            {% elif wake %}
-              {{ was }}
-            {% else %}
-              false
-            {% endif %}
+            {{ was and (bed or wake) }}
           {% elif trigger.id == 'bed' %}
-            {{ bed or was }}
+            {{ was or (bed
+                       and is_state('light.semyons_bedroom', 'off')
+                       and not is_state('light.desk_monitor_bar', 'on')
+                       and states.light.semyons_bedroom.context.parent_id is none) }}
           {% elif trigger.id == 'up' %}
             {{ was and not wake }}
           {% elif trigger.id == 'bed_fallback' %}
-            {{ was or not (is_state('light.desk_monitor_bar', 'on')
-                           or is_state('light.semyons_bedroom', 'on')) }}
+            {{ not is_state('cover.semyons_bedroom_shade', 'open')
+               and (was or not (is_state('light.desk_monitor_bar', 'on')
+                                or is_state('light.semyons_bedroom', 'on'))) }}
           {% elif trigger.id == 'up_fallback' %}
             false
           {% else %}
@@ -170,23 +169,14 @@ template:
           {% elif trigger.id == 'bed' %}
             {{ bed or was }}
           {% elif trigger.id == 'recheck' %}
-            {# рестарт HA / перезагрузка шаблонов: если в вечернем окне весь свет уже погашен человеком - спит;
+            {# рестарт HA / перезагрузка шаблонов: темнота сама по себе не сон, держим прежнее состояние;
                днём (вне обоих окон) - не спит, даже если страховку 11:00 пропустили за время простоя #}
-            {% set dark = is_state('light.irynas_bedroom_speakers_glow', 'off')
-                          and is_state('light.irynas_bedroom_ceiling', 'off')
-                          and is_state('light.irynas_bedside_lamp', 'off')
-                          and states.light.irynas_bedroom_speakers_glow.context.parent_id is none %}
-            {% if bed %}
-              {{ was or dark }}
-            {% elif wake %}
-              {{ was }}
-            {% else %}
-              false
-            {% endif %}
+            {{ was and (bed or wake) }}
           {% elif trigger.id == 'up' %}
             {{ was and not wake }}
           {% elif trigger.id == 'bed_fallback' %}
-            {{ was or is_state('light.irynas_bedroom_ceiling', 'off') }}
+            {{ not is_state('cover.irynas_bedroom_shade', 'open')
+               and (was or is_state('light.irynas_bedroom_ceiling', 'off')) }}
           {% elif trigger.id == 'up_fallback' %}
             false
           {% else %}
