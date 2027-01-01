@@ -126,8 +126,7 @@
   description: 'Закат: закрыть все шторы. Уснул человек - закрыть его штору; уснули
     все - закрыть гостиную. Первый проснулся в утреннем окне - открыть гостиную. Кто-то
     подъезжает (ближе 5 км, едет к дому) или вошёл в зону днём - открыть все шторы.
-    Семён дома и выключил Sleep на iPhone в утреннем окне до 08:00 - открыть его штору
-    (в 08:00 Sleep выключает расписание iOS).'
+    Семён дома и выключил Sleep на iPhone в утреннем окне - открыть его штору.'
   triggers:
   - entity_id: binary_sensor.residents_asleep
     from: 'on'
@@ -253,9 +252,6 @@
       - condition: state
         entity_id: binary_sensor.wakeup_window
         state: 'on'
-      - condition: time
-        before: 08:00:00
-        alias: До 08:00 - в 08:00 Sleep выключает расписание iOS
       sequence:
       - action: cover.open_cover
         data: {}
