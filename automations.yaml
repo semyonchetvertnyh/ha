@@ -843,9 +843,10 @@
 - id: '1767120628276'
   alias: 'Heating: Geofencing-based'
   description: 'Heating - Geofencing (Proximity + Zone). Уставки - температура у кровати
-    (обёртки со сдвигом, 18.12): гостиная 22 (вкл ниже 22), Семён 22 (вкл ниже 22)
-    - под ручные уставки, 31.12; Ира 20 (вкл ниже 20, вентилятор 33%; 21.12 - ночью
-    при 21 было душно).'
+    (обёртки со сдвигом, 18.12): гостиная 22 (вкл ниже 22), Семён 22 (вкл ниже 22,
+    вентилятор 100%) - под ручные уставки, 31.12; Ира 20 (вкл ниже 20; 21.12 - ночью
+    при 21 было душно). Гостиная и Ира - Breeze Away (02.01.2027): он сам ставит вентилятор
+    на 1%, поэтому fan там не задаём; при выключении кондиционера сбрасывается сам.'
   triggers:
   - trigger: numeric_state
     entity_id: sensor.home_nearest_distance
@@ -906,11 +907,9 @@
           entity_id:
           - climate.living_room_ac
         data: {}
-      - action: fan.set_percentage
+      - action: switch.turn_on
         target:
-          entity_id: fan.living_room_ac
-        data:
-          percentage: 100
+          entity_id: switch.living_room_ac_breeze_away
     - conditions:
       - condition: trigger
         id: approaching_iryna
@@ -935,11 +934,9 @@
           entity_id:
           - climate.irynas_bedroom_ac
         data: {}
-      - action: fan.set_percentage
+      - action: switch.turn_on
         target:
-          entity_id: fan.irynas_bedroom_ac
-        data:
-          percentage: 33
+          entity_id: switch.irynas_bedroom_ac_breeze_away
     - conditions:
       - condition: trigger
         id: approaching_semyon
