@@ -108,10 +108,6 @@ homekit:
         - switch.irynas_bedroom_ac_led
         - switch.living_room_ac_led
 
-        # Scenes
-        - scene.kaja_nap
-        - scene.white_noise_off
-
         # Heaters
         - climate.irynas_bedroom_heater
         # - climate.semyons_bedroom_heater
