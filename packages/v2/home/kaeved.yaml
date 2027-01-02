@@ -1,0 +1,120 @@
+# packages/v2/home/kaeved.yaml
+#
+# Команды Каеведу (Go-сервис на NAS): записать дело в дневник Каи, сдвинуть время, отменить.
+# Коды ответов: README github.com/semyonchetvertnyh/kaeved.
+# Кнопкам и Джарвису вызывать script.kaja_diary, а не rest_command напрямую.
+# secrets.yaml: kaeved_authorization: "Bearer <KAEVED_TOKEN из .env на NAS>"
+
+rest_command:
+  kaeved_do:
+    url: "http://nas.chetvertnyh.space:8125/do"
+    method: post
+    headers:
+      Authorization: !secret kaeved_authorization
+    content_type: application/json
+    timeout: 30
+    # Непонятное число минут уходит как -1: Каевед откажет, а не запишет на неверное время
+    payload: >-
+      {{ {'what': what | default('', true),
+          'ml': ml | default(0) | int(0),
+          'side': side | default('', true),
+          'ago': ago | default(0) | int(-1),
+          'force': force | default(false) | bool(false)} | to_json }}
+
+  kaeved_shift:
+    url: "http://nas.chetvertnyh.space:8125/shift"
+    method: post
+    headers:
+      Authorization: !secret kaeved_authorization
+    content_type: application/json
+    timeout: 30
+    payload: "{{ {'ago': ago | default(-1) | int(-1)} | to_json }}"
+
+  kaeved_undo:
+    url: "http://nas.chetvertnyh.space:8125/undo"
+    method: post
+    headers:
+      Authorization: !secret kaeved_authorization
+    content_type: application/json
+    timeout: 30
+    payload: "{}"
+
+script:
+  kaja_diary:
+    alias: "Kaja: Diary"
+    icon: mdi:baby-bottle-outline
+    description: >-
+      Запись в дневник Каи. Возвращает ok, code, text, at; text можно сразу показать или сказать.
+      Если code = duplicate, показать text, и после "да" повторить тот же вызов с force: true.
+      Сам скрипт ничего не повторяет, чтобы не записать дважды.
+    mode: queued
+    max: 10
+    fields:
+      what:
+        name: Что
+        description: Дело, либо shift (сдвинуть последнее) или undo (отменить последнее).
+        required: true
+        selector:
+          select:
+            options:
+              - bottle
+              - breast
+              - wet
+              - dirty
+              - vitamin
+              - bath
+              - asleep
+              - awake
+              - walk
+              - home
+              - shift
+              - undo
+      ml:
+        name: Объём, мл
+        description: Только для bottle, там обязателен.
+        selector:
+          number:
+            min: 5
+            max: 300
+            mode: box
+      side:
+        name: Сторона
+        description: Только для breast, можно не указывать.
+        selector:
+          select:
+            options:
+              - left
+              - right
+      ago:
+        name: Сколько минут назад
+        description: Без него - сейчас. Для shift обязателен, считается от нажатия.
+        selector:
+          number:
+            min: 0
+            max: 720
+            mode: box
+      force:
+        name: Записать, даже если похоже на дубль
+        selector:
+          boolean:
+    sequence:
+      - action: "rest_command.kaeved_{{ what if what in ['shift', 'undo'] else 'do' }}"
+        data:
+          what: "{{ what }}"
+          ml: "{{ ml | default(0) }}"
+          side: "{{ side | default('') }}"
+          ago: "{{ ago | default(-1 if what == 'shift' else 0) }}"
+          force: "{{ force | default(false) }}"
+        response_variable: answer
+        continue_on_error: true
+      - variables:
+          body: >-
+            {{ answer.content if answer is defined and answer.content is mapping else
+               {'code': 'no_answer', 'text': 'Каевед не ответил, проверь запись в телефоне'} }}
+          result:
+            ok: "{{ body.ok | default(false) }}"
+            code: "{{ body.code | default('') }}"
+            text: "{{ body.text | default('') }}"
+            at: "{{ body.at | default('') }}"
+      - stop: ""
+        response_variable: result
