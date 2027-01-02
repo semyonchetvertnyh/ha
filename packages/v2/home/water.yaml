@@ -40,7 +40,8 @@ automation:
   - alias: Water Heating
     id: "1762005091052"
     description: >-
-      Включает нагрев воды в прохладную погоду: утром, если кто-то дома,
+      Включает нагрев воды в прохладную погоду: утром, если кто-то дома
+      (восход + 15 минут или раньше, как только проснулся первый),
       в 18:00 к купанию Каи (если дома или уехали меньше 4 часов назад)
       и когда едем домой после долгого отсутствия (ближе 5 км).
       Выключается нагрев сам - автоматизацией "Water Heater".
@@ -50,6 +51,12 @@ automation:
         event: sunrise
         offset: "00:15:00"
         id: morning
+      - alias: Проснулся первый из тех, кто дома
+        trigger: state
+        entity_id: binary_sensor.residents_asleep
+        from: "on"
+        to: "off"
+        id: woke_up
       # Каю купаем около 20:00, нагрев занимает до 2 часов
       - trigger: time
         at: "18:00:00"
@@ -72,6 +79,19 @@ automation:
             conditions:
               - condition: trigger
                 id: morning
+              - condition: numeric_state
+                entity_id: zone.home
+                above: 0
+          # Летом восход + 15 минут раньше 06:00, а датчики сна до 06:00 подъём
+          # не видят, поэтому ветка сама работает только в холодные месяцы
+          - alias: Проснулись раньше утреннего нагрева
+            condition: and
+            conditions:
+              - condition: trigger
+                id: woke_up
+              - condition: sun
+                before: sunrise
+                before_offset: "00:15:00"
               - condition: numeric_state
                 entity_id: zone.home
                 above: 0
