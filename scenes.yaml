@@ -47,3 +47,9 @@
       volume_level: 0.5
       media_content_type: music
       media_content_id: media-source://media_source/local/sounds/soft_noise.mp3
+# Обратная к Kaja Nap. Штору и подсветку не трогает: шум выключают и посреди сна, и вечером
+- id: white_noise_off
+  name: White Noise Off
+  icon: mdi:volume-off
+  entities:
+    media_player.irynas_bedroom_speakers: idle

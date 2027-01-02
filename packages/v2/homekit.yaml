@@ -110,6 +110,7 @@ homekit:
 
         # Scenes
         - scene.kaja_nap
+        - scene.white_noise_off
 
         # Heaters
         - climate.irynas_bedroom_heater
