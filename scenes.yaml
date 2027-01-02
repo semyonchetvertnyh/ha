@@ -47,7 +47,15 @@
       volume_level: 0.5
       media_content_type: music
       media_content_id: media-source://media_source/local/sounds/soft_noise.mp3
-# Обратная к Kaja Nap. Штору и подсветку не трогает: шум выключают и посреди сна, и вечером
+# Пара к Kaja Nap: Кая проснулась. Для дневного подъёма, вечером откроет штору в темноту
+- id: kaja_awake
+  name: Kaja Awake
+  icon: mdi:weather-sunny
+  entities:
+    media_player.irynas_bedroom_speakers: idle
+    cover.irynas_bedroom_shade: open
+    light.irynas_bedroom_speakers_glow: 'off'
+# Только шум, штору и подсветку не трогает: для середины сна и вечера
 - id: white_noise_off
   name: White Noise Off
   icon: mdi:volume-off
